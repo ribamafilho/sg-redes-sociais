@@ -67,6 +67,9 @@ return [
 
     'timezone' => env('APP_TIMEZONE', 'America/Sao_Paulo'),
 
+    // Senha (cabeçalho X-Cron-Auth) que o cron envia ao chamar o endereço /cron.
+    'cron_token' => env('CRON_TOKEN'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration

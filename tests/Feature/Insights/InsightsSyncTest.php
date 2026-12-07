@@ -155,7 +155,7 @@ class InsightsSyncTest extends TestCase
     public function test_schedule_is_registered(): void
     {
         $this->artisan('schedule:list')
-            ->expectsOutputToContain('instagram:sync-insights --account-days=1 --media-days=7')
+            ->expectsOutputToContain('app:cron')
             ->assertSuccessful();
     }
 }

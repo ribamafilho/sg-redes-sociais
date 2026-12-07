@@ -13,7 +13,7 @@ não precisa de nenhum processo rodando o tempo todo, só do cron.
 | **Contas** (`app/Modules/Accounts`) | Conecta a conta profissional do Instagram pelo Facebook Login for Business. O token fica criptografado no banco. |
 | **Insights** (`app/Modules/Insights`) | Coleta métricas da conta (alcance, views, interações, curtidas, comentários, compartilhamentos, salvamentos, seguidores), de cada post/reel e de cada story, e mostra tudo num painel. |
 
-A coleta roda sozinha:
+A coleta roda sozinha, pelo endereço `/cron` (veja o passo 6 da instalação):
 - **de hora em hora**: stories (a Meta só guarda as métricas de story por 24h) e posts da última semana;
 - **todo dia às 04:30**: métricas da conta dos últimos 3 dias (a Meta pode atrasar até 48h) e posts dos últimos 90 dias.
 
@@ -75,11 +75,14 @@ Testado para o Plano de Hospedagem III (PHP 8.2, MySQL, SSH, CronJob). Os comand
    mv ~/www/app ~/www/app.original
    ln -s ~/sg-redes-sociais/public ~/www/app
    ```
-6. No painel **CronJob**, crie uma tarefa **a cada minuto** com o comando abaixo
-   (troque `php` pelo resultado de `which php` se o cron não encontrar o PHP):
-   ```
-   cd /home/sgprotecaoveicular/sg-redes-sociais && php artisan schedule:run >> /dev/null 2>&1
-   ```
+6. Agendamento. A KingHost não libera `crontab` no SSH; o CronJob do painel chama um **endereço**:
+   - Grave no sistema o valor do cabeçalho **X-Cron-Auth** que aparece na tela de CronJob da KingHost:
+     `php artisan app:cron-token VALOR_DO_X_CRON_AUTH && php artisan config:cache`
+   - No CronJob, cadastre o endereço `https://app.sgprotecaoveicular.com.br/cron` para rodar **a cada 5 minutos**
+     (ou no menor intervalo disponível).
+   - Alternativa grátis: um serviço externo como o cron-job.org chamando o mesmo endereço com o cabeçalho
+     `X-Cron-Auth` (gere uma senha própria com `php artisan app:cron-token`).
+   - Ver quando cada tarefa rodou: `php artisan app:cron --status`.
 7. Acesse o subdomínio, entre com o usuário criado, vá em **Contas > Conectar conta** e autorize na Meta.
    Depois clique em **Atualizar agora** no painel de Insights.
 

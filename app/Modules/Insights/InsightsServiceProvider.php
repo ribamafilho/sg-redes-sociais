@@ -3,7 +3,8 @@
 namespace App\Modules\Insights;
 
 use App\Modules\Insights\Console\SyncInsightsCommand;
-use Illuminate\Console\Scheduling\Schedule;
+use App\Support\Cron\CronRunner;
+use App\Support\Cron\CronTask;
 use Illuminate\Support\ServiceProvider;
 
 /** Módulo Insights: coleta e painel de métricas da conta, posts, reels e stories. */
@@ -15,19 +16,20 @@ class InsightsServiceProvider extends ServiceProvider
         $this->loadMigrationsFrom(__DIR__.'/database/migrations');
         $this->loadViewsFrom(__DIR__.'/resources/views', 'insights');
 
-        if ($this->app->runningInConsole()) {
-            $this->commands([SyncInsightsCommand::class]);
-        }
+        // Registrado também fora do console, porque o cron por URL chama o comando via Artisan::call.
+        $this->commands([SyncInsightsCommand::class]);
 
-        $this->callAfterResolving(Schedule::class, function (Schedule $schedule) {
-            // De hora em hora: stories (somem em 24h) e posts da última semana.
-            $schedule->command('instagram:sync-insights --account-days=1 --media-days=7')
-                ->hourlyAt(7)->withoutOverlapping(30);
+        $cron = $this->app->make(CronRunner::class);
 
-            // Uma vez por dia: métricas da conta dos últimos 3 dias (a Meta atrasa até 48h)
-            // e posts dos últimos 90 dias.
-            $schedule->command('instagram:sync-insights --account-days=3 --media-days=90')
-                ->dailyAt('04:30')->withoutOverlapping(60);
-        });
+        // De hora em hora: stories (somem em 24h) e posts da última semana.
+        $cron->register(new CronTask('insights-hora', 60, 'instagram:sync-insights', [
+            '--account-days' => 1, '--media-days' => 7,
+        ]));
+
+        // Uma vez por dia, a partir das 4h: métricas da conta dos últimos 3 dias
+        // (a Meta atrasa até 48h) e posts dos últimos 90 dias.
+        $cron->register(new CronTask('insights-dia', 24 * 60, 'instagram:sync-insights', [
+            '--account-days' => 3, '--media-days' => 90,
+        ], notBeforeHour: 4));
     }
 }

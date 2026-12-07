@@ -3,6 +3,7 @@
 use App\Models\User;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Facades\Validator;
 
 // Cria (ou atualiza a senha de) o usuário que acessa o painel.
@@ -29,4 +30,5 @@ Artisan::command('app:create-admin {email} {--name=Administrador}', function (st
     return 0;
 })->purpose('Cria o usuário administrador do painel');
 
-// Os agendamentos de cada módulo ficam no ServiceProvider do próprio módulo.
+// Para quem usa crontab: roda as tarefas periódicas (cada módulo registra as suas no CronRunner).
+Schedule::command('app:cron')->everyMinute();

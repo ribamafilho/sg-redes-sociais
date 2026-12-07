@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Accounts\AccountsServiceProvider;
+use App\Modules\Competitors\CompetitorsServiceProvider;
 use App\Modules\Insights\InsightsServiceProvider;
 use App\Modules\Publishing\PublishingServiceProvider;
 use App\Providers\AppServiceProvider;
@@ -13,4 +14,5 @@ return [
     AccountsServiceProvider::class,
     InsightsServiceProvider::class,
     PublishingServiceProvider::class,
+    CompetitorsServiceProvider::class,
 ];

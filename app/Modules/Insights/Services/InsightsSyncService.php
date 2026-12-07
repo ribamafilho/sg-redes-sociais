@@ -202,7 +202,7 @@ class InsightsSyncService
                 'permalink' => $item['permalink'] ?? null,
                 'thumbnail_url' => $item['thumbnail_url'] ?? null,
                 'media_url' => $item['media_url'] ?? null,
-                'posted_at' => isset($item['timestamp']) ? Carbon::parse($item['timestamp']) : null,
+                'posted_at' => isset($item['timestamp']) ? Carbon::parse($item['timestamp'])->setTimezone(config('app.timezone')) : null,
                 'like_count' => $item['like_count'] ?? null,
                 'comments_count' => $item['comments_count'] ?? null,
             ],

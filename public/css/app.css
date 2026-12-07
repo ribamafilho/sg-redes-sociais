@@ -51,3 +51,15 @@ select, input[type=email], input[type=password] { font: inherit; padding: .5rem 
 code { background: #eef0f3; padding: 0 .3rem; border-radius: 4px; }
 .legal { max-width: 760px; margin: 0 auto; }
 .legal h2 { margin-top: 1.5rem; }
+fieldset { border: 1px solid var(--border); border-radius: 8px; padding: .75rem 1rem; margin: .5rem 0; }
+legend { font-weight: 600; padding: 0 .25rem; }
+.choices { display: flex; flex-wrap: wrap; gap: .5rem 1rem; margin-bottom: .5rem; }
+.choice { display: inline-flex; gap: .35rem; align-items: center; }
+.form.wide { max-width: 760px; }
+textarea { font: inherit; padding: .5rem .6rem; border: 1px solid var(--border); border-radius: 8px; width: 100%; }
+input[type=text], input[type=datetime-local], input[type=file] { font: inherit; padding: .5rem .6rem; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+a.btn { text-decoration: none; display: inline-block; }
+.row-actions { display: flex; gap: .75rem; align-items: center; flex-wrap: wrap; }
+.badge.danger { background: #fdecea; color: var(--danger); }
+.badge.muted-badge { background: #eef0f3; color: var(--muted); }
+[hidden] { display: none !important; }

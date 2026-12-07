@@ -2,6 +2,7 @@
 
 use App\Modules\Accounts\AccountsServiceProvider;
 use App\Modules\Insights\InsightsServiceProvider;
+use App\Modules\Publishing\PublishingServiceProvider;
 use App\Providers\AppServiceProvider;
 
 return [
@@ -11,4 +12,5 @@ return [
     // com seu ServiceProvider e registre aqui.
     AccountsServiceProvider::class,
     InsightsServiceProvider::class,
+    PublishingServiceProvider::class,
 ];

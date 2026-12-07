@@ -13,6 +13,9 @@
     <a class="brand" href="{{ route('dashboard') }}">SG Redes Sociais</a>
     <nav>
         <a href="{{ route('dashboard') }}" @class(['active' => request()->routeIs('dashboard')])>Insights</a>
+        @if (Route::has('publications.index'))
+            <a href="{{ route('publications.index') }}" @class(['active' => request()->routeIs('publications.*')])>Publicações</a>
+        @endif
         <a href="{{ route('accounts.index') }}" @class(['active' => request()->routeIs('accounts.*')])>Contas</a>
     </nav>
     <form method="POST" action="{{ route('logout') }}">

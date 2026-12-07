@@ -11,6 +11,7 @@ não precisa de nenhum processo rodando o tempo todo, só do cron.
 | Módulo | O que faz |
 |---|---|
 | **Contas** (`app/Modules/Accounts`) | Conecta a conta profissional do Instagram pelo Facebook Login for Business. O token fica criptografado no banco. |
+| **Publicações** (`app/Modules/Publishing`) | Post, carrossel, reel e story, agendados ou na hora. Listas prontas de perfis para marcar (menções em stories e marcações em fotos). As mídias ficam em `public/midia` e são apagadas 7 dias depois de publicadas. |
 | **Insights** (`app/Modules/Insights`) | Coleta métricas da conta (alcance, views, interações, curtidas, comentários, compartilhamentos, salvamentos, seguidores), de cada post/reel e de cada story, e mostra tudo num painel. |
 
 A coleta roda sozinha, pelo endereço `/cron` (veja o passo 6 da instalação):
@@ -36,7 +37,7 @@ Para criar uma funcionalidade nova (publicação, agendamento, respostas automá
 2. Adicione o produto **Facebook Login for Business** e, em *Configurações*, cadastre a URL de redirecionamento:
    `https://SEU-SUBDOMINIO/contas/callback`
 3. Adicione o produto **Instagram** (API com login do Facebook).
-4. Permissões usadas nesta etapa: `instagram_basic`, `instagram_manage_insights`, `pages_show_list`,
+4. Permissões usadas: `instagram_basic`, `instagram_manage_insights`, `instagram_content_publish`, `pages_show_list`,
    `pages_read_engagement`, `business_management`.
 5. Como o sistema é usado só na conta da SG, basta que você seja **administrador do app**: o acesso padrão funciona sem App Review.
 6. Copie o **ID do app** e a **Chave secreta** para o `.env` (`META_APP_ID` e `META_APP_SECRET`).
@@ -114,6 +115,15 @@ Comandos úteis:
 - `php artisan app:install` — instalação guiada (gera o .env, cria tabelas e usuário)
 
 ## Limites da API que o sistema respeita
+
+Publicação:
+- Imagens só em JPEG (o sistema converte PNG e WebP). No feed, proporção de 4:5 a 1,91:1.
+- Carrossel de 2 a 10 itens; até 20 perfis marcados por publicação; até 30 hashtags e 20 @ na legenda.
+- Reels não aceitam marcação de perfis pela API (mencione com @ na legenda). Stories não aceitam figurinhas (enquete, link, local).
+- Vídeos começam a ser enviados 20 minutos antes do horário, porque a Meta processa o vídeo antes de publicar.
+- Limite da Meta: 100 publicações por API a cada 24 horas.
+
+Insights:
 
 - Métricas de story só existem nas primeiras 24h e não aparecem se tiverem menos de 5 visualizações.
 - A Meta pode levar até 48h para consolidar números e devolve vazio (não zero) quando não há dado.

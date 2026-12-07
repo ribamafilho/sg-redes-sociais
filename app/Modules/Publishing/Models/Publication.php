@@ -1,0 +1,94 @@
+<?php
+
+namespace App\Modules\Publishing\Models;
+
+use App\Modules\Accounts\Models\InstagramAccount;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class Publication extends Model
+{
+    public const TYPE_POST = 'post';
+
+    public const TYPE_CAROUSEL = 'carousel';
+
+    public const TYPE_REEL = 'reel';
+
+    public const TYPE_STORY = 'story';
+
+    public const TYPES = [
+        self::TYPE_POST => 'Post (foto)',
+        self::TYPE_CAROUSEL => 'Carrossel',
+        self::TYPE_REEL => 'Reel',
+        self::TYPE_STORY => 'Story',
+    ];
+
+    public const STATUS_SCHEDULED = 'scheduled';
+
+    public const STATUS_PROCESSING = 'processing';
+
+    public const STATUS_PUBLISHED = 'published';
+
+    public const STATUS_FAILED = 'failed';
+
+    public const STATUS_CANCELLED = 'cancelled';
+
+    public const STATUS_LABELS = [
+        self::STATUS_SCHEDULED => 'Agendada',
+        self::STATUS_PROCESSING => 'Enviando',
+        self::STATUS_PUBLISHED => 'Publicada',
+        self::STATUS_FAILED => 'Falhou',
+        self::STATUS_CANCELLED => 'Cancelada',
+    ];
+
+    /** Limite da Meta para marcações (user_tags) por mídia. */
+    public const MAX_MENTIONS = 20;
+
+    protected $fillable = [
+        'instagram_account_id', 'type', 'caption', 'mentions', 'share_to_feed', 'scheduled_at', 'status',
+        'container_id', 'ig_media_id', 'permalink', 'error', 'attempts', 'processing_started_at',
+        'published_at', 'created_by',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'mentions' => 'array',
+            'share_to_feed' => 'boolean',
+            'scheduled_at' => 'datetime',
+            'processing_started_at' => 'datetime',
+            'published_at' => 'datetime',
+        ];
+    }
+
+    public function account(): BelongsTo
+    {
+        return $this->belongsTo(InstagramAccount::class, 'instagram_account_id');
+    }
+
+    public function items(): HasMany
+    {
+        return $this->hasMany(PublicationItem::class)->orderBy('position');
+    }
+
+    public function hasVideo(): bool
+    {
+        return $this->items->contains(fn (PublicationItem $i) => $i->isVideo());
+    }
+
+    public function isEditable(): bool
+    {
+        return in_array($this->status, [self::STATUS_SCHEDULED, self::STATUS_FAILED], true);
+    }
+
+    public function typeLabel(): string
+    {
+        return self::TYPES[$this->type] ?? $this->type;
+    }
+
+    public function statusLabel(): string
+    {
+        return self::STATUS_LABELS[$this->status] ?? $this->status;
+    }
+}

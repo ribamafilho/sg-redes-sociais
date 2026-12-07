@@ -1,0 +1,303 @@
+<?php
+
+namespace App\Modules\Publishing\Services;
+
+use App\Modules\Accounts\Models\InstagramAccount;
+use App\Modules\Publishing\Models\Publication;
+use App\Modules\Publishing\Models\PublicationItem;
+use App\Support\Meta\GraphClient;
+use App\Support\Meta\MetaApiException;
+use Illuminate\Support\Facades\Log;
+
+/**
+ * Publica no Instagram pela Content Publishing API, em etapas que o cron repete:
+ *   1. cria os "containers" de mídia na Meta (a Meta baixa o arquivo pela URL);
+ *   2. espera a Meta terminar de processar (vídeos levam alguns minutos);
+ *   3. no horário agendado, publica.
+ */
+class PublishingService
+{
+    public function __construct(private readonly GraphClient $graph) {}
+
+    /** @return array{published: int, failed: int} */
+    public function processDue(): array
+    {
+        $result = ['published' => 0, 'failed' => 0];
+        $lead = (int) config('publishing.video_lead_minutes', 20);
+
+        $candidates = Publication::with(['items', 'account'])
+            ->whereIn('status', [Publication::STATUS_SCHEDULED, Publication::STATUS_PROCESSING])
+            ->where('scheduled_at', '<=', now()->addMinutes($lead))
+            ->orderBy('scheduled_at')
+            ->get();
+
+        foreach ($candidates as $publication) {
+            // Imagens só começam no horário; vídeos começam antes para dar tempo de processar.
+            if ($publication->status === Publication::STATUS_SCHEDULED
+                && ! $publication->hasVideo()
+                && $publication->scheduled_at->isFuture()) {
+                continue;
+            }
+
+            $this->advance($publication);
+            $publication->refresh();
+            $result['published'] += (int) ($publication->status === Publication::STATUS_PUBLISHED);
+            $result['failed'] += (int) ($publication->status === Publication::STATUS_FAILED);
+        }
+
+        return $result;
+    }
+
+    /** Executa a próxima etapa possível de uma publicação. */
+    public function advance(Publication $publication): void
+    {
+        $account = $publication->account;
+        if (! $account || $account->status !== InstagramAccount::STATUS_ACTIVE) {
+            $this->fail($publication, 'A conta do Instagram precisa ser reconectada.');
+
+            return;
+        }
+
+        try {
+            if ($publication->status === Publication::STATUS_SCHEDULED) {
+                $publication->update([
+                    'status' => Publication::STATUS_PROCESSING,
+                    'processing_started_at' => now(),
+                    'error' => null,
+                ]);
+            }
+
+            if ($this->timedOut($publication)) {
+                $this->fail($publication, 'A Meta demorou demais para processar a mídia. Tente de novo.');
+
+                return;
+            }
+
+            if (! $this->prepareContainers($publication, $account)) {
+                return; // ainda processando; o cron tenta de novo
+            }
+
+            if ($publication->scheduled_at->isFuture()) {
+                return; // pronto, aguardando o horário
+            }
+
+            $this->publish($publication, $account);
+        } catch (MetaApiException $e) {
+            $this->handleError($publication, $account, $e);
+        }
+    }
+
+    /**
+     * Cria (ou confere) os containers. Devolve true quando o container principal está pronto.
+     */
+    private function prepareContainers(Publication $publication, InstagramAccount $account): bool
+    {
+        $token = $account->access_token;
+
+        if ($publication->type === Publication::TYPE_CAROUSEL && ! $publication->container_id) {
+            $allReady = true;
+            foreach ($publication->items as $item) {
+                if (! $item->container_id) {
+                    $item->update(['container_id' => $this->createContainer($account, $this->itemParams($item, carouselItem: true))]);
+                }
+                $allReady = $this->containerReady($item->container_id, $token) && $allReady;
+            }
+            if (! $allReady) {
+                return false;
+            }
+
+            $publication->update(['container_id' => $this->createContainer($account, array_filter([
+                'media_type' => 'CAROUSEL',
+                'children' => $publication->items->pluck('container_id')->implode(','),
+                'caption' => $publication->caption,
+            ]))]);
+        }
+
+        if (! $publication->container_id) {
+            $publication->update(['container_id' => $this->createContainer($account, $this->mainParams($publication))]);
+        }
+
+        return $this->containerReady($publication->container_id, $token);
+    }
+
+    private function publish(Publication $publication, InstagramAccount $account): void
+    {
+        $published = $this->graph->post("{$account->ig_user_id}/media_publish", [
+            'creation_id' => $publication->container_id,
+        ], $account->access_token);
+
+        $mediaId = $published['id'];
+        $permalink = null;
+        try {
+            $permalink = $this->graph->get($mediaId, ['fields' => 'permalink'], $account->access_token)['permalink'] ?? null;
+        } catch (MetaApiException) {
+            // O post já foi publicado; o link é só um detalhe.
+        }
+
+        $publication->update([
+            'status' => Publication::STATUS_PUBLISHED,
+            'ig_media_id' => $mediaId,
+            'permalink' => $permalink,
+            'published_at' => now(),
+            'error' => null,
+        ]);
+    }
+
+    private function mainParams(Publication $publication): array
+    {
+        $item = $publication->items->first();
+        $params = match ($publication->type) {
+            Publication::TYPE_REEL => [
+                'media_type' => 'REELS',
+                'video_url' => $item->url(),
+                'share_to_feed' => $publication->share_to_feed ? 'true' : 'false',
+            ],
+            Publication::TYPE_STORY => ['media_type' => 'STORIES']
+                + ($item->isVideo() ? ['video_url' => $item->url()] : ['image_url' => $item->url()]),
+            default => ['image_url' => $item->url()],
+        };
+
+        if ($publication->type !== Publication::TYPE_STORY && filled($publication->caption)) {
+            $params['caption'] = $publication->caption;
+        }
+
+        $tags = $this->userTags($publication);
+        if ($tags !== []) {
+            $params['user_tags'] = json_encode($tags);
+        }
+
+        return $params;
+    }
+
+    private function itemParams(PublicationItem $item, bool $carouselItem): array
+    {
+        $params = $item->isVideo()
+            ? ['media_type' => 'VIDEO', 'video_url' => $item->url()]
+            : ['image_url' => $item->url()];
+
+        if ($carouselItem) {
+            $params['is_carousel_item'] = 'true';
+            // Marcações do carrossel vão na primeira imagem.
+            if ($item->position === 0 && ! $item->isVideo()) {
+                $tags = $this->userTags($item->publication);
+                if ($tags !== []) {
+                    $params['user_tags'] = json_encode($tags);
+                }
+            }
+        }
+
+        return $params;
+    }
+
+    /**
+     * Monta as marcações. Em stories a posição é opcional; em fotos é obrigatória,
+     * então as marcações ficam espalhadas na parte de baixo da imagem.
+     *
+     * @return list<array{username: string, x?: float, y?: float}>
+     */
+    public function userTags(Publication $publication): array
+    {
+        $usernames = array_slice($publication->mentions ?? [], 0, Publication::MAX_MENTIONS);
+        if ($usernames === [] || $publication->type === Publication::TYPE_REEL) {
+            return [];
+        }
+
+        if ($publication->type === Publication::TYPE_STORY) {
+            return array_map(fn ($u) => ['username' => $u], $usernames);
+        }
+
+        $count = count($usernames);
+
+        return array_map(fn ($u, $i) => [
+            'username' => $u,
+            'x' => round(($i + 1) / ($count + 1), 3),
+            'y' => 0.9,
+        ], $usernames, array_keys($usernames));
+    }
+
+    private function createContainer(InstagramAccount $account, array $params): string
+    {
+        return $this->graph->post("{$account->ig_user_id}/media", $params, $account->access_token)['id'];
+    }
+
+    private function containerReady(string $containerId, string $token): bool
+    {
+        $status = $this->graph->get($containerId, ['fields' => 'status_code,status'], $token);
+
+        return match ($status['status_code'] ?? 'IN_PROGRESS') {
+            'FINISHED', 'PUBLISHED' => true,
+            'ERROR', 'EXPIRED' => throw new MetaApiException(
+                'A Meta recusou a mídia: '.($status['status'] ?? $status['status_code']).'. Confira formato, tamanho e duração.',
+                -1,
+            ),
+            default => false,
+        };
+    }
+
+    private function timedOut(Publication $publication): bool
+    {
+        $timeout = (int) config('publishing.processing_timeout_minutes', 120);
+
+        return $publication->processing_started_at
+            && $publication->processing_started_at->lt(now()->subMinutes($timeout))
+            && $publication->scheduled_at->lt(now()->subMinutes($timeout));
+    }
+
+    private function handleError(Publication $publication, InstagramAccount $account, MetaApiException $e): void
+    {
+        Log::warning("Publicação {$publication->id} com erro", ['error' => $e->getMessage(), 'code' => $e->metaCode]);
+
+        if ($e->isAuthError()) {
+            $account->markNeedsReconnect($e->getMessage());
+            $this->fail($publication, 'A Meta recusou o acesso. Reconecte a conta e reagende.');
+
+            return;
+        }
+
+        if ($e->isRateLimit()) {
+            $publication->update(['error' => 'Limite de uso da Meta atingido; nova tentativa em alguns minutos.']);
+
+            return;
+        }
+
+        $attempts = $publication->attempts + 1;
+        // Erro definitivo na mídia (-1) não adianta repetir.
+        if ($e->metaCode === -1 || $attempts >= (int) config('publishing.max_attempts', 3)) {
+            $this->fail($publication, $e->getMessage(), $attempts);
+
+            return;
+        }
+
+        $publication->update(['attempts' => $attempts, 'error' => $e->getMessage()]);
+    }
+
+    private function fail(Publication $publication, string $message, ?int $attempts = null): void
+    {
+        $publication->update([
+            'status' => Publication::STATUS_FAILED,
+            'error' => $message,
+            'attempts' => $attempts ?? $publication->attempts,
+            'container_id' => null,
+        ]);
+        $publication->items()->update(['container_id' => null]);
+    }
+
+    /** Apaga do servidor as mídias de publicações concluídas há alguns dias. */
+    public function cleanupMedia(MediaStorage $storage): int
+    {
+        $days = (int) config('publishing.keep_media_days', 7);
+        $removed = 0;
+
+        Publication::with('items')
+            ->whereIn('status', [Publication::STATUS_PUBLISHED, Publication::STATUS_CANCELLED])
+            ->where('updated_at', '<', now()->subDays($days))
+            ->each(function (Publication $publication) use ($storage, &$removed) {
+                foreach ($publication->items as $item) {
+                    $storage->delete($item->path);
+                    $removed++;
+                }
+            });
+
+        return $removed;
+    }
+}

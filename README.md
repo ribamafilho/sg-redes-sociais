@@ -3,7 +3,7 @@
 Sistema de gestão do Instagram da SG, usando **somente a API oficial da Meta** (Instagram Graph API).
 Nada de robô logando na conta ou raspagem de dados, para não colocar o perfil em risco.
 
-Feito em **Laravel 13 (PHP 8.3+) + MySQL**, pensado para a hospedagem compartilhada da KingHost:
+Feito em **Laravel 12 (PHP 8.2) + MySQL**, pensado para a hospedagem compartilhada da KingHost:
 não precisa de nenhum processo rodando o tempo todo, só do cron.
 
 ## O que já funciona
@@ -45,32 +45,53 @@ A conta do Instagram precisa ser **Profissional** (Empresa ou Criador) e estar *
 
 ## 2. Instalar na KingHost
 
-Pré-requisitos do plano: PHP 8.3 ou mais novo no domínio, MySQL, SSH e CronJob (todos disponíveis no Plano de Hospedagem III).
+Testado para o Plano de Hospedagem III (PHP 8.2, MySQL, SSH, CronJob). Os comandos abaixo rodam no SSH.
 
-1. No painel, crie um **subdomínio** (ex.: `app.sgprotecaoveicular.com.br`), ative o **SSL** e escolha **PHP 8.3+** para ele.
-2. Crie um banco **MySQL** e anote host, banco, usuário e senha.
-3. Pelo SSH, envie o código (via *Publicação via Git* ou `git clone`) para uma pasta **fora** da pasta pública, por exemplo `~/sg-redes-sociais`.
-4. Aponte a pasta pública do subdomínio para `~/sg-redes-sociais/public`. Se o painel não permitir escolher a pasta,
-   apague a pasta do subdomínio e crie um link: `ln -s ~/sg-redes-sociais/public ~/apps/app.sgprotecaoveicular.com.br`
-   (o caminho exato da pasta do subdomínio aparece no painel da KingHost).
-5. Dentro de `~/sg-redes-sociais`:
+1. No painel: crie o subdomínio `app`, ative o SSL, escolha **PHP 8.2** para ele e crie um banco MySQL.
+2. Crie uma chave de acesso do servidor ao GitHub (só leitura):
    ```bash
-   composer install --no-dev --optimize-autoloader
-   cp .env.example .env        # preencha APP_URL, DB_* e META_*
-   php artisan key:generate
-   php artisan migrate --force
-   php artisan app:create-admin seu-email@exemplo.com   # pede a senha
+   ssh-keygen -t ed25519 -f ~/.ssh/github_sg -N "" -C "kinghost-sg"
+   cat ~/.ssh/github_sg.pub
+   ```
+   Copie a linha que aparecer e cadastre no GitHub em *Settings > Deploy keys > Add deploy key* do repositório
+   (deixe **Allow write access** desmarcado).
+3. Baixe o código e instale as bibliotecas:
+   ```bash
+   cd ~
+   GIT_SSH_COMMAND="ssh -i ~/.ssh/github_sg -o StrictHostKeyChecking=accept-new" \
+     git clone git@github.com:ribamafilho/sg-redes-sociais.git
+   cd ~/sg-redes-sociais
+   git config core.sshCommand "ssh -i ~/.ssh/github_sg"
+   curl -sS https://getcomposer.org/installer | php -- --install-dir=$HOME --filename=composer.phar
+   php ~/composer.phar install --no-dev --optimize-autoloader
+   ```
+4. Rode a instalação guiada. Ela pergunta os dados do MySQL e do app da Meta, cria as tabelas e o usuário do painel:
+   ```bash
+   php artisan app:install
    php artisan config:cache && php artisan route:cache && php artisan view:cache
    ```
-   Se o `composer` não existir no SSH, rode `composer install --no-dev` no seu computador e envie a pasta `vendor` junto.
-6. No painel **CronJob**, crie uma tarefa **a cada minuto**:
+5. Aponte o subdomínio para a pasta `public` do sistema (a pasta original fica guardada como `app.original`):
+   ```bash
+   mv ~/www/app ~/www/app.original
+   ln -s ~/sg-redes-sociais/public ~/www/app
    ```
-   cd ~/sg-redes-sociais && php artisan schedule:run >> /dev/null 2>&1
+6. No painel **CronJob**, crie uma tarefa **a cada minuto** com o comando abaixo
+   (troque `php` pelo resultado de `which php` se o cron não encontrar o PHP):
    ```
-   Se o intervalo mínimo do plano for maior que 1 minuto, use o menor disponível; os horários da coleta continuam funcionando.
-   Se `php` no cron for uma versão antiga, use o caminho completo do PHP 8.3 informado pela KingHost.
+   cd /home/sgprotecaoveicular/sg-redes-sociais && php artisan schedule:run >> /dev/null 2>&1
+   ```
 7. Acesse o subdomínio, entre com o usuário criado, vá em **Contas > Conectar conta** e autorize na Meta.
-   Depois clique em **Atualizar agora** no painel de Insights para a primeira coleta.
+   Depois clique em **Atualizar agora** no painel de Insights.
+
+### Atualizar para uma versão nova
+
+```bash
+cd ~/sg-redes-sociais
+git pull
+php ~/composer.phar install --no-dev --optimize-autoloader
+php artisan migrate --force
+php artisan config:cache && php artisan route:cache && php artisan view:cache
+```
 
 ## Desenvolvimento
 
@@ -87,6 +108,7 @@ php artisan test
 Comandos úteis:
 - `php artisan instagram:sync-insights` — coleta agora (opções `--account=@usuario`, `--account-days=3`, `--media-days=7`)
 - `php artisan schedule:list` — mostra os agendamentos
+- `php artisan app:install` — instalação guiada (gera o .env, cria tabelas e usuário)
 
 ## Limites da API que o sistema respeita
 

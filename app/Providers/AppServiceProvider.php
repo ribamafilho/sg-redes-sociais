@@ -12,6 +12,7 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->singleton(GraphClient::class, fn () => GraphClient::fromConfig());
         $this->app->singleton(CronRunner::class);
+        $this->app->bind(\App\Support\Ai\AiClient::class, fn () => \App\Support\Ai\ClaudeClient::fromConfig());
     }
 
     public function boot(): void

@@ -6,7 +6,8 @@
     <meta name="robots" content="noindex, nofollow">
     <title>@yield('title', 'Painel') · SG Redes Sociais</title>
     <link rel="icon" type="image/png" href="{{ asset('favicon.png') }}">
-    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=4">
+    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=5">
+    @stack('head')
 </head>
 <body @class(['guest' => ! auth()->check()])>
 @auth
@@ -14,8 +15,10 @@
     $nav = [
         ['route' => 'dashboard', 'match' => 'dashboard', 'label' => 'Insights', 'icon' => 'chart'],
         ['route' => 'publications.index', 'match' => 'publications.index|publications.create|publications.edit', 'label' => 'Publicações', 'icon' => 'calendar'],
+        ['route' => 'ideas.index', 'match' => 'ideas.*', 'label' => 'Ideias de conteúdo', 'icon' => 'bulb'],
         ['route' => 'publications.lists.index', 'match' => 'publications.lists.*', 'label' => 'Listas de menções', 'icon' => 'at'],
         ['route' => 'competitors.index', 'match' => 'competitors.*', 'label' => 'Concorrentes', 'icon' => 'users'],
+        ['route' => 'hashtags.index', 'match' => 'hashtags.*', 'label' => 'Hashtags', 'icon' => 'hash'],
         ['route' => 'accounts.index', 'match' => 'accounts.*', 'label' => 'Contas', 'icon' => 'link'],
     ];
     $icons = [
@@ -24,6 +27,8 @@
         'at' => '<circle cx="12" cy="12" r="3.5"/><path d="M15.5 12v1.5a2.5 2.5 0 0 0 5 0V12a8.5 8.5 0 1 0-3.3 6.7"/>',
         'link' => '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
         'users' => '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14.2a6.5 6.5 0 0 1 3.5 5.8"/>',
+        'bulb' => '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/>',
+        'hash' => '<path d="M5 9h14M5 15h14M10 4 8 20M16 4l-2 16"/>',
         'logout' => '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10"/>',
     ];
 @endphp

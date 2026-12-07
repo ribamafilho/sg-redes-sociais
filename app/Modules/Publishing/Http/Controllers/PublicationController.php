@@ -51,7 +51,7 @@ class PublicationController extends Controller
         return view('publishing::index', compact('upcoming', 'recent'));
     }
 
-    public function create(): View|RedirectResponse
+    public function create(Request $request): View|RedirectResponse
     {
         $accounts = InstagramAccount::active()->orderBy('username')->get();
         if ($accounts->isEmpty()) {
@@ -59,7 +59,12 @@ class PublicationController extends Controller
         }
 
         return view('publishing::form', [
-            'publication' => new Publication(['type' => Publication::TYPE_POST, 'share_to_feed' => true]),
+            // Vindo de uma ideia de conteúdo: já preenche tipo e legenda.
+            'publication' => new Publication([
+                'type' => array_key_exists((string) $request->query('tipo'), Publication::TYPES) ? $request->query('tipo') : Publication::TYPE_POST,
+                'caption' => mb_substr((string) $request->query('legenda', ''), 0, self::MAX_CAPTION) ?: null,
+                'share_to_feed' => true,
+            ]),
             'accounts' => $accounts,
             'lists' => MentionList::orderBy('name')->get(),
         ]);

@@ -71,6 +71,45 @@ class PublishingServiceTest extends TestCase
         });
     }
 
+    public function test_reel_sends_cover_collaborators_and_location(): void
+    {
+        Http::fake([
+            '*/ig1/media_publish' => Http::response(['id' => 'm9']),
+            '*/ig1/media' => Http::response(['id' => 'c9']),
+            '*/c9*' => Http::response(['status_code' => 'FINISHED']),
+            '*/m9*' => Http::response(['permalink' => 'https://instagram.com/reel/x']),
+        ]);
+        $this->makePublication('reel', ['video'], [
+            'cover_path' => '2026/12/capa.jpg',
+            'collaborators' => ['parceiro1', 'parceiro2'],
+            'location_id' => '123456789',
+        ]);
+
+        app(PublishingService::class)->processDue();
+
+        Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/ig1/media')
+            && $r['media_type'] === 'REELS'
+            && $r['cover_url'] === 'https://app.exemplo.com.br/midia/2026/12/capa.jpg'
+            && json_decode($r['collaborators'], true) === ['parceiro1', 'parceiro2']
+            && $r['location_id'] === '123456789');
+    }
+
+    public function test_story_ignores_collaborators_and_location(): void
+    {
+        Http::fake([
+            '*/ig1/media_publish' => Http::response(['id' => 'm8']),
+            '*/ig1/media' => Http::response(['id' => 'c8']),
+            '*/c8*' => Http::response(['status_code' => 'FINISHED']),
+            '*/m8*' => Http::response([]),
+        ]);
+        $this->makePublication('story', ['image'], ['collaborators' => ['x1'], 'location_id' => '999']);
+
+        app(PublishingService::class)->processDue();
+
+        Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/ig1/media')
+            && ! isset($r['collaborators']) && ! isset($r['location_id']));
+    }
+
     public function test_story_sends_mentions_without_position_and_no_caption(): void
     {
         Http::fake([

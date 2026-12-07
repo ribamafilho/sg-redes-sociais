@@ -45,8 +45,14 @@ class Publication extends Model
     /** Limite da Meta para marcações (user_tags) por mídia. */
     public const MAX_MENTIONS = 20;
 
+    /** Limite da Meta para colaboradores (collab) por post, carrossel ou reel. */
+    public const MAX_COLLABORATORS = 3;
+
+    /** Tipos que aceitam colaboradores e localização na API. */
+    public const COLLAB_TYPES = [self::TYPE_POST, self::TYPE_CAROUSEL, self::TYPE_REEL];
+
     protected $fillable = [
-        'instagram_account_id', 'type', 'caption', 'mentions', 'skipped_mentions', 'share_to_feed', 'scheduled_at', 'status',
+        'instagram_account_id', 'type', 'caption', 'mentions', 'skipped_mentions', 'share_to_feed', 'cover_path', 'collaborators', 'location_id', 'location_name', 'scheduled_at', 'status',
         'container_id', 'ig_media_id', 'permalink', 'error', 'attempts', 'processing_started_at',
         'published_at', 'created_by',
     ];
@@ -56,6 +62,7 @@ class Publication extends Model
         return [
             'mentions' => 'array',
             'skipped_mentions' => 'array',
+            'collaborators' => 'array',
             'share_to_feed' => 'boolean',
             'scheduled_at' => 'datetime',
             'processing_started_at' => 'datetime',
@@ -71,6 +78,11 @@ class Publication extends Model
     public function items(): HasMany
     {
         return $this->hasMany(PublicationItem::class)->orderBy('position');
+    }
+
+    public function coverUrl(): ?string
+    {
+        return $this->cover_path ? app(\App\Modules\Publishing\Services\MediaStorage::class)->url($this->cover_path) : null;
     }
 
     public function hasVideo(): bool

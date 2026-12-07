@@ -77,6 +77,72 @@ class PublicationControllerTest extends TestCase
         $this->assertFileExists($this->mediaDir.'/'.$p->items[0]->path);
     }
 
+    public function test_reel_with_cover_collaborators_and_location(): void
+    {
+        $this->post(route('publications.store'), $this->payload([
+            'type' => 'reel',
+            'files' => [UploadedFile::fake()->create('video.mp4', 500, 'video/mp4')],
+            'cover' => UploadedFile::fake()->image('capa.jpg', 1080, 1920),
+            'collaborators_text' => '@parceiro1, parceiro2',
+            'location_id' => '1234567',
+            'location_name' => 'SG Proteção Veicular',
+        ]))->assertRedirect(route('publications.index'));
+
+        $p = Publication::sole();
+        $this->assertSame(['parceiro1', 'parceiro2'], $p->collaborators);
+        $this->assertSame('1234567', $p->location_id);
+        $this->assertSame('SG Proteção Veicular', $p->location_name);
+        $this->assertNotNull($p->cover_path);
+        $this->assertFileExists($this->mediaDir.'/'.$p->cover_path);
+
+        // Trocar a capa na edição apaga a anterior
+        $old = $p->cover_path;
+        $this->put(route('publications.update', $p), [
+            'cover' => UploadedFile::fake()->image('nova.jpg', 1080, 1920),
+            'when' => 'schedule',
+            'scheduled_at' => now()->addDay()->format('Y-m-d\TH:i'),
+        ])->assertRedirect();
+        $this->assertNotSame($old, $p->fresh()->cover_path);
+        $this->assertFileDoesNotExist($this->mediaDir.'/'.$old);
+        $this->assertNull($p->fresh()->location_id);
+    }
+
+    public function test_collaborator_limit(): void
+    {
+        $this->post(route('publications.store'), $this->payload(['collaborators_text' => '@a1 @a2 @a3 @a4']))
+            ->assertSessionHasErrors('collaborators_text');
+        $this->assertSame(0, Publication::count());
+    }
+
+    public function test_location_search(): void
+    {
+        Http::fake([
+            '*/pages/search*' => Http::response(['data' => [
+                ['id' => '111', 'name' => 'Loja Centro', 'location' => ['street' => 'Rua A, 10', 'city' => 'Teresina', 'state' => 'PI']],
+                ['id' => '222', 'name' => 'Página sem endereço'],
+            ]]),
+            '*/sgprotecao*' => Http::response(['id' => '333', 'name' => 'SG', 'location' => ['city' => 'Teresina']]),
+        ]);
+
+        $this->getJson(route('publications.locations', ['q' => 'loja']))
+            ->assertOk()
+            ->assertJsonPath('results.0', ['id' => '111', 'name' => 'Loja Centro', 'address' => 'Rua A, 10, Teresina, PI'])
+            ->assertJsonCount(1, 'results');
+
+        $this->getJson(route('publications.locations', ['q' => 'https://www.facebook.com/sgprotecao']))
+            ->assertJsonPath('results.0.id', '333');
+    }
+
+    public function test_location_search_explains_when_meta_refuses(): void
+    {
+        Http::fake(['*' => Http::response(['error' => ['message' => 'Requires Page Public Metadata Access', 'code' => 10]], 400)]);
+
+        $this->getJson(route('publications.locations', ['q' => 'loja']))
+            ->assertOk()
+            ->assertJsonCount(0, 'results')
+            ->assertJsonPath('error', fn ($e) => str_contains($e, 'link da página'));
+    }
+
     public function test_png_is_converted_to_jpeg(): void
     {
         $this->post(route('publications.store'), $this->payload([

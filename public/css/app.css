@@ -183,3 +183,27 @@ body.guest .legal { margin-top: 2rem; }
     .container { padding: 1.25rem 1rem 2rem; }
 }
 @media (max-width: 560px) { .kpis { grid-template-columns: 1fr 1fr; } .kpi-value { font-size: 1.4rem; } .sidebar nav span { display: none; } }
+
+/* Capa do reel */
+.cover-layout { display: flex; gap: 1.5rem; flex-wrap: wrap; align-items: flex-start; }
+.cover-stage { position: relative; width: 216px; height: 384px; border-radius: 10px; overflow: hidden; background: #0d1330; flex: none; touch-action: none; user-select: none; }
+.cover-stage.has-cover { cursor: grab; }
+.cover-stage.has-cover:active { cursor: grabbing; }
+.cover-stage canvas { display: block; }
+.cover-grid-mark { position: absolute; left: 0; right: 0; top: 48px; height: 288px; border: 2px dashed rgba(255, 255, 255, .85); box-shadow: 0 0 0 999px rgba(0, 0, 0, .35); pointer-events: none; }
+.cover-grid-mark span { position: absolute; left: 6px; top: 6px; font-size: .7rem; color: #fff; background: rgba(21, 30, 75, .75); padding: 1px 6px; border-radius: 4px; }
+.cover-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 1rem; color: #c9cde0; font-size: .82rem; background: #0d1330; }
+.cover-empty img { width: 100%; height: 100%; object-fit: cover; }
+.cover-controls { flex: 1; min-width: 240px; }
+.cover-frame { margin-top: .75rem; }
+.cover-frame video { display: block; width: 100%; max-width: 280px; max-height: 200px; background: #000; border-radius: 8px; margin: .35rem 0; }
+.cover-frame input[type=range], #cover-adjust input[type=range] { width: 100%; max-width: 280px; }
+.btn.small { padding: .35rem .8rem; font-size: .85rem; }
+
+/* Localização */
+.location-search-row { display: flex; gap: .5rem; }
+.location-search-row input { flex: 1; }
+.location-chosen { display: flex; align-items: center; gap: .75rem; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: .5rem .75rem; margin-bottom: .5rem; font-weight: 600; }
+.location-results { list-style: none; margin: .25rem 0 0; padding: 0; }
+.location-option { display: flex; flex-direction: column; align-items: flex-start; width: 100%; text-align: left; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: .5rem .75rem; margin-bottom: .35rem; cursor: pointer; font: inherit; color: var(--text); }
+.location-option:hover { border-color: var(--accent); }

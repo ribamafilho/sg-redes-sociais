@@ -77,6 +77,8 @@ class InsightsSyncTest extends TestCase
 
         // Story sem visualizações suficientes não interrompe a coleta
         $this->assertSame('STORY', Media::where('ig_media_id', 's1')->value('media_product_type'));
+        $result = app(\App\Modules\Insights\Services\InsightsSyncService::class)->sync($this->account->fresh(), 1, 7);
+        $this->assertSame([], $result['errors']);
 
         Http::assertSent(fn ($r) => str_contains($r->url(), '/ig1/insights') && $r['metric_type'] === 'total_value' && $r['access_token'] === 'tok');
         Http::assertSent(fn ($r) => str_contains($r->url(), '/m1/insights') && str_contains($r['metric'], 'reels_skip_rate'));
@@ -147,7 +149,7 @@ class InsightsSyncTest extends TestCase
         $this->actingAs(User::factory()->create())
             ->post(route('insights.sync', $this->account))
             ->assertRedirect(route('dashboard', ['conta' => $this->account->id]))
-            ->assertSessionHas('error'); // aviso do story sem visualizações suficientes
+            ->assertSessionMissing('error'); // story sem visualizações suficientes não é aviso
 
         $this->assertSame(2, Media::where('media_product_type', '!=', 'STORY')->count());
     }

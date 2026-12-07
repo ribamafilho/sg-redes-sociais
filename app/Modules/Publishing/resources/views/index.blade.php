@@ -32,7 +32,11 @@
                 <tr>
                     <td>{{ $p->scheduled_at->timezone($tz)->format('d/m/Y H:i') }}</td>
                     <td><span class="type-pill">{{ $p->typeLabel() }}</span><br><span class="muted small">{{ $p->items->count() }} arquivo(s)</span></td>
-                    <td class="caption">{{ \Illuminate\Support\Str::limit($p->caption ?: '(sem legenda)', 80) }}</td>
+                    <td class="caption">{{ \Illuminate\Support\Str::limit($p->caption ?: '(sem legenda)', 80) }}
+                        @if ($p->collaborators)<br><span class="muted small">Collab: {{ '@'.implode(' @', $p->collaborators) }}</span>@endif
+                        @if ($p->location_name)<br><span class="muted small">Local: {{ $p->location_name }}</span>@endif
+                        @if ($p->cover_path)<br><span class="muted small">Com capa personalizada</span>@endif
+                    </td>
                     <td class="small">{{ $p->mentions ? '@'.implode(' @', $p->mentions) : '–' }}</td>
                     <td>
                         <span class="badge {{ $badge($p) }}">{{ $p->statusLabel() }}</span>

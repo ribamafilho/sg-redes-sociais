@@ -112,7 +112,7 @@ class PublishingService
                 'media_type' => 'CAROUSEL',
                 'children' => $publication->items->pluck('container_id')->implode(','),
                 'caption' => $publication->caption,
-            ]))]);
+            ]) + $this->extrasParams($publication))]);
         }
 
         if (! $publication->container_id) {
@@ -151,11 +151,12 @@ class PublishingService
     {
         $item = $publication->items->first();
         $params = match ($publication->type) {
-            Publication::TYPE_REEL => [
+            Publication::TYPE_REEL => array_filter([
                 'media_type' => 'REELS',
                 'video_url' => $item->url(),
                 'share_to_feed' => $publication->share_to_feed ? 'true' : 'false',
-            ],
+                'cover_url' => $publication->coverUrl(),
+            ]),
             Publication::TYPE_STORY => ['media_type' => 'STORIES']
                 + ($item->isVideo() ? ['video_url' => $item->url()] : ['image_url' => $item->url()]),
             default => ['image_url' => $item->url()],
@@ -168,6 +169,24 @@ class PublishingService
         $tags = $this->userTags($publication);
         if ($tags !== []) {
             $params['user_tags'] = json_encode($tags);
+        }
+
+        return $params + $this->extrasParams($publication);
+    }
+
+    /** Colaboradores (collab) e localização: só em post, carrossel (container principal) e reel. */
+    private function extrasParams(Publication $publication): array
+    {
+        if (! in_array($publication->type, Publication::COLLAB_TYPES, true)) {
+            return [];
+        }
+
+        $params = [];
+        if (! empty($publication->collaborators)) {
+            $params['collaborators'] = json_encode(array_values($publication->collaborators));
+        }
+        if (filled($publication->location_id)) {
+            $params['location_id'] = $publication->location_id;
         }
 
         return $params;
@@ -237,7 +256,8 @@ class PublishingService
         }
 
         $base = $first;
-        unset($base['user_tags']);
+        // Testa cada perfil sem colaboradores e local, para não confundir erros de um com o outro.
+        unset($base['user_tags'], $base['collaborators'], $base['location_id']);
         $invalid = [];
         foreach (json_decode($first['user_tags'], true) as $tag) {
             try {
@@ -345,6 +365,9 @@ class PublishingService
                 foreach ($publication->items as $item) {
                     $storage->delete($item->path);
                     $removed++;
+                }
+                if ($publication->cover_path) {
+                    $storage->delete($publication->cover_path);
                 }
             });
 

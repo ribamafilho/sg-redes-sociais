@@ -8,6 +8,9 @@ use App\Modules\Publishing\Models\MentionList;
 use App\Modules\Publishing\Models\Publication;
 use App\Modules\Publishing\Services\MediaStorage;
 use App\Modules\Publishing\Services\PublishingService;
+use App\Support\Meta\GraphClient;
+use App\Support\Meta\MetaApiException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -75,18 +78,29 @@ class PublicationController extends Controller
         $files = $request->file('files');
         $this->validateFilesForType($type, $files);
         $mentions = $this->mentions($request, $type);
+        $collaborators = $this->collaborators($request, $type);
         $this->validateCaption($data['caption'] ?? null);
         $scheduledAt = $this->scheduledAt($request);
+        $cover = $type === Publication::TYPE_REEL ? $request->file('cover') : null;
 
         $stored = [];
         try {
-            $publication = DB::transaction(function () use ($data, $type, $files, $mentions, $scheduledAt, $request, &$stored) {
+            $publication = DB::transaction(function () use ($data, $type, $files, $mentions, $collaborators, $cover, $scheduledAt, $request, &$stored) {
+                $coverPath = null;
+                if ($cover) {
+                    [, $coverPath] = $this->storage->store($cover);
+                    $stored[] = $coverPath;
+                }
+
                 $publication = Publication::create([
                     'instagram_account_id' => $data['instagram_account_id'],
                     'type' => $type,
                     'caption' => $type === Publication::TYPE_STORY ? null : ($data['caption'] ?? null),
                     'mentions' => $mentions,
                     'share_to_feed' => $request->boolean('share_to_feed', true),
+                    'cover_path' => $coverPath,
+                    'collaborators' => $collaborators,
+                    ...$this->location($request, $type),
                     'scheduled_at' => $scheduledAt,
                     'status' => Publication::STATUS_SCHEDULED,
                     'created_by' => $request->user()?->id,
@@ -130,9 +144,30 @@ class PublicationController extends Controller
         $data = $request->validate($this->commonRules(), [], $this->attributeNames());
         $this->validateCaption($data['caption'] ?? null);
 
+        $type = $publication->type;
+        $mentions = $this->mentions($request, $type);
+        $collaborators = $this->collaborators($request, $type);
+        $coverPath = $publication->cover_path;
+        if ($type === Publication::TYPE_REEL && ($request->hasFile('cover') || $request->boolean('remove_cover'))) {
+            if ($coverPath) {
+                $this->storage->delete($coverPath);
+            }
+            $coverPath = null;
+            if ($request->hasFile('cover')) {
+                try {
+                    [, $coverPath] = $this->storage->store($request->file('cover'));
+                } catch (RuntimeException $e) {
+                    throw ValidationException::withMessages(['cover' => $e->getMessage()]);
+                }
+            }
+        }
+
         $publication->update([
-            'caption' => $publication->type === Publication::TYPE_STORY ? null : ($data['caption'] ?? null),
-            'mentions' => $this->mentions($request, $publication->type),
+            'caption' => $type === Publication::TYPE_STORY ? null : ($data['caption'] ?? null),
+            'mentions' => $mentions,
+            'collaborators' => $collaborators,
+            'cover_path' => $coverPath,
+            ...$this->location($request, $type),
             'share_to_feed' => $request->boolean('share_to_feed', true),
             'scheduled_at' => $this->scheduledAt($request),
             'status' => Publication::STATUS_SCHEDULED,
@@ -178,6 +213,9 @@ class PublicationController extends Controller
         foreach ($publication->items as $item) {
             $this->storage->delete($item->path);
         }
+        if ($publication->cover_path) {
+            $this->storage->delete($publication->cover_path);
+        }
         $publication->delete();
 
         return redirect()->route('publications.index')->with('status', 'Publicação apagada.');
@@ -215,6 +253,11 @@ class PublicationController extends Controller
             'mention_lists' => ['nullable', 'array'],
             'mention_lists.*' => ['integer', 'exists:mention_lists,id'],
             'mentions_text' => ['nullable', 'string', 'max:2000'],
+            'collaborators_text' => ['nullable', 'string', 'max:200'],
+            'cover' => ['nullable', 'file', 'mimetypes:'.implode(',', MediaStorage::IMAGE_MIMES), 'max:8192'],
+            'remove_cover' => ['nullable', 'boolean'],
+            'location_id' => ['nullable', 'regex:/^\d{3,30}$/'],
+            'location_name' => ['nullable', 'string', 'max:255'],
             'when' => ['required', 'in:now,schedule'],
             'scheduled_at' => ['nullable', 'required_if:when,schedule', 'date'],
         ];
@@ -225,6 +268,7 @@ class PublicationController extends Controller
         return [
             'instagram_account_id' => 'conta', 'type' => 'tipo', 'files' => 'arquivos', 'files.*' => 'arquivo',
             'caption' => 'legenda', 'mentions_text' => 'perfis', 'scheduled_at' => 'data e hora',
+            'collaborators_text' => 'colaboradores', 'cover' => 'capa', 'location_id' => 'local',
         ];
     }
 
@@ -291,6 +335,102 @@ class PublicationController extends Controller
         }
 
         return $usernames;
+    }
+
+    /** @return list<string> */
+    private function collaborators(Request $request, string $type): array
+    {
+        $usernames = array_values(array_unique(MentionList::parseUsernames($request->input('collaborators_text'))));
+        if ($usernames === [] || ! in_array($type, Publication::COLLAB_TYPES, true)) {
+            return [];
+        }
+        $invalid = array_filter($usernames, fn ($u) => ! MentionList::isValidUsername($u));
+        if ($invalid) {
+            throw ValidationException::withMessages(['collaborators_text' => 'Perfis inválidos: @'.implode(', @', $invalid)]);
+        }
+        if (count($usernames) > Publication::MAX_COLLABORATORS) {
+            throw ValidationException::withMessages(['collaborators_text' => 'O Instagram aceita no máximo 3 colaboradores por publicação.']);
+        }
+
+        return $usernames;
+    }
+
+    /** @return array{location_id: ?string, location_name: ?string} */
+    private function location(Request $request, string $type): array
+    {
+        $id = $request->input('location_id');
+        if (! filled($id) || ! in_array($type, Publication::COLLAB_TYPES, true)) {
+            return ['location_id' => null, 'location_name' => null];
+        }
+
+        return ['location_id' => (string) $id, 'location_name' => $request->input('location_name') ?: null];
+    }
+
+    /**
+     * Busca locais (Páginas do Facebook com endereço) para marcar na publicação.
+     * Aceita um nome, o ID da página ou o link dela no Facebook.
+     */
+    public function locations(Request $request, GraphClient $graph): JsonResponse
+    {
+        $q = trim((string) $request->query('q'));
+        $account = InstagramAccount::active()->first();
+        if (mb_strlen($q) < 2 || ! $account) {
+            return response()->json(['results' => []]);
+        }
+
+        $fields = 'id,name,location{street,city,state}';
+        try {
+            $ref = $this->pageReference($q);
+            if ($ref !== null) {
+                $page = $graph->get($ref, ['fields' => $fields], $account->access_token);
+                $rows = [$page];
+            } else {
+                $rows = $graph->get('pages/search', ['q' => $q, 'fields' => $fields, 'limit' => 10], $account->access_token)['data'] ?? [];
+            }
+        } catch (MetaApiException $e) {
+            return response()->json([
+                'results' => [],
+                'error' => 'A Meta não permitiu buscar locais por nome nesta conta. Cole o link da página do local no Facebook (ex.: facebook.com/nomedolocal).',
+                'detail' => $e->getMessage(),
+            ]);
+        }
+
+        $results = [];
+        foreach ($rows as $row) {
+            $loc = $row['location'] ?? null;
+            if (! $loc || empty($row['id'])) {
+                continue; // a Meta só aceita páginas que têm endereço
+            }
+            $results[] = [
+                'id' => (string) $row['id'],
+                'name' => $row['name'] ?? $row['id'],
+                'address' => implode(', ', array_filter([$loc['street'] ?? null, $loc['city'] ?? null, $loc['state'] ?? null])),
+            ];
+        }
+
+        return response()->json(['results' => $results, 'error' => $results === [] && $rows !== [] ? 'Essa página não tem endereço cadastrado, então não serve como local.' : null]);
+    }
+
+    /** Converte um ID ou link do Facebook no identificador da página; null se for um nome para buscar. */
+    private function pageReference(string $q): ?string
+    {
+        if (preg_match('/^\d{5,30}$/', $q)) {
+            return $q;
+        }
+        if (! preg_match('~facebook\.com/~i', $q)) {
+            return null;
+        }
+        $url = parse_url(str_starts_with($q, 'http') ? $q : 'https://'.$q);
+        parse_str($url['query'] ?? '', $query);
+        if (! empty($query['id']) && ctype_digit((string) $query['id'])) {
+            return (string) $query['id'];
+        }
+        $segments = array_values(array_filter(explode('/', $url['path'] ?? '')));
+        if (($segments[0] ?? '') === 'pages') {
+            return end($segments) ?: null; // facebook.com/pages/Nome/123
+        }
+
+        return isset($segments[0]) && preg_match('/^[A-Za-z0-9.\-]+$/', $segments[0]) ? $segments[0] : null;
     }
 
     private function validateCaption(?string $caption): void

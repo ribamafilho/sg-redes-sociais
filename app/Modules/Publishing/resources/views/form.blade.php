@@ -6,6 +6,8 @@
     $mentionsText = old('mentions_text', $editing ? implode(' ', $publication->mentions ?? []) : '');
     $scheduledValue = old('scheduled_at', $publication->scheduled_at?->timezone($tz)->format('Y-m-d\TH:i') ?? now()->addHour()->startOfHour()->format('Y-m-d\TH:i'));
     $when = old('when', $editing ? 'schedule' : 'schedule');
+    $collabText = old('collaborators_text', $editing ? implode(' ', array_map(fn ($u) => '@'.$u, $publication->collaborators ?? [])) : '');
+    $videoUrl = $editing && $publication->type === 'reel' ? $publication->items->first()?->url() : null;
 @endphp
 @section('title', $editing ? 'Editar publicação' : 'Nova publicação')
 @section('content')
@@ -68,6 +70,70 @@
         <label class="check"><input type="hidden" name="share_to_feed" value="0"><input type="checkbox" name="share_to_feed" value="1" @checked(old('share_to_feed', $publication->share_to_feed ?? true))> Mostrar o reel também no feed</label>
     </div>
 
+    <fieldset data-show-for="reel" class="cover-editor" id="cover-editor" data-video-url="{{ $videoUrl }}">
+        <legend>Capa do reel</legend>
+        <p class="muted small">Envie uma imagem ou escolha um quadro do vídeo. Arraste para enquadrar e use o zoom. A área tracejada é o que aparece na grade do perfil.</p>
+        <div class="cover-layout">
+            <div class="cover-stage" id="cover-stage" aria-label="Pré-visualização da capa">
+                <canvas id="cover-canvas" width="216" height="384"></canvas>
+                <div class="cover-grid-mark" aria-hidden="true"><span>Grade do perfil</span></div>
+                <div class="cover-empty" id="cover-empty">
+                    @if ($publication->cover_path)
+                        <img src="{{ $publication->coverUrl() }}" alt="Capa atual">
+                    @else
+                        Sem capa: o Instagram usa o primeiro quadro do vídeo.
+                    @endif
+                </div>
+            </div>
+            <div class="cover-controls">
+                <label for="cover-source">Imagem da capa</label>
+                <input id="cover-source" type="file" accept="image/jpeg,image/png,image/webp">
+
+                <div class="cover-frame">
+                    <label for="cover-time">Ou use um quadro do vídeo</label>
+                    <video id="cover-video" muted playsinline preload="metadata" crossorigin="anonymous"></video>
+                    <input id="cover-time" type="range" min="0" max="0" step="0.1" value="0" disabled>
+                    <button type="button" class="btn secondary small" id="cover-use-frame" disabled>Usar este quadro</button>
+                    <p class="muted small" id="cover-video-help">Escolha o vídeo do reel acima para ver os quadros.</p>
+                </div>
+
+                <div id="cover-adjust" hidden>
+                    <label for="cover-zoom">Zoom</label>
+                    <input id="cover-zoom" type="range" min="1" max="3" step="0.01" value="1">
+                    <button type="button" class="link" id="cover-reset">Centralizar</button>
+                </div>
+
+                @if ($publication->cover_path)
+                    <label class="check"><input type="checkbox" name="remove_cover" value="1"> Remover a capa atual</label>
+                @endif
+                <input type="file" name="cover" id="cover" hidden>
+            </div>
+        </div>
+    </fieldset>
+
+    <fieldset data-show-for="post carousel reel">
+        <legend>Colaboração e local</legend>
+        <label for="collaborators_text">Colaboradores (collab)</label>
+        <input id="collaborators_text" name="collaborators_text" type="text" maxlength="200" placeholder="@parceiro1 @parceiro2" value="{{ $collabText }}">
+        <p class="muted small">Até 3 perfis. Cada um recebe um convite no Instagram e, quando aceita, a publicação aparece no perfil dele também.</p>
+
+        <label for="location-search">Localização</label>
+        <div class="location-picker" id="location-picker" data-url="{{ route('publications.locations') }}">
+            <input type="hidden" name="location_id" id="location_id" value="{{ old('location_id', $publication->location_id) }}">
+            <input type="hidden" name="location_name" id="location_name" value="{{ old('location_name', $publication->location_name) }}">
+            <div class="location-chosen" id="location-chosen" @if (! old('location_id', $publication->location_id)) hidden @endif>
+                <span id="location-chosen-name">{{ old('location_name', $publication->location_name) }}</span>
+                <button type="button" class="link danger" id="location-clear">Remover</button>
+            </div>
+            <div class="location-search-row">
+                <input id="location-search" type="text" placeholder="Nome do local ou link da página no Facebook" autocomplete="off">
+                <button type="button" class="btn secondary" id="location-go">Buscar</button>
+            </div>
+            <p class="muted small" id="location-msg">O local precisa ser uma página do Facebook com endereço (ex.: a página da sua loja).</p>
+            <ul class="location-results" id="location-results"></ul>
+        </div>
+    </fieldset>
+
     <fieldset data-show-for="post carousel story">
         <legend>Marcar perfis</legend>
         <p class="muted small">No story, os perfis aparecem marcados (menção). Na foto e no carrossel, ficam marcados na imagem. Máximo de 20.</p>
@@ -101,6 +167,7 @@
     <button type="submit" class="btn">{{ $editing ? 'Salvar' : 'Agendar publicação' }}</button>
 </form>
 
+<script src="{{ asset('js/cover-editor.js') }}?v=1"></script>
 <script>
 (function () {
     const form = document.querySelector('form.form');
@@ -113,6 +180,7 @@
         });
         const files = document.getElementById('files');
         if (files) files.multiple = t === 'carousel';
+        document.dispatchEvent(new CustomEvent('publication-type', { detail: t }));
     };
     typeInputs.forEach(i => i.addEventListener('change', sync));
     const caption = document.getElementById('caption');

@@ -163,6 +163,12 @@ class InsightsSyncService
             if ($e->isAuthError() || $e->isRateLimit()) {
                 throw $e;
             }
+            // A Meta não mostra insights de mídias com poucas visualizações: não é erro.
+            if (stripos($e->getMessage(), 'not enough viewers') !== false) {
+                $media->update(['insights_synced_at' => now()]);
+
+                return false;
+            }
             $errors[] = "Mídia {$media->ig_media_id}: {$e->getMessage()}";
 
             return false;

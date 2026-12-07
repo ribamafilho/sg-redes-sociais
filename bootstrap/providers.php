@@ -1,0 +1,14 @@
+<?php
+
+use App\Modules\Accounts\AccountsServiceProvider;
+use App\Modules\Insights\InsightsServiceProvider;
+use App\Providers\AppServiceProvider;
+
+return [
+    AppServiceProvider::class,
+
+    // Módulos do sistema. Para uma nova funcionalidade, crie app/Modules/<Nome>
+    // com seu ServiceProvider e registre aqui.
+    AccountsServiceProvider::class,
+    InsightsServiceProvider::class,
+];

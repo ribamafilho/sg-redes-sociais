@@ -5,33 +5,62 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
     <title>@yield('title', 'Painel') · SG Redes Sociais</title>
-    <link rel="stylesheet" href="{{ asset('css/app.css') }}">
+    <link rel="icon" type="image/png" href="{{ asset('favicon.png') }}">
+    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=2">
 </head>
-<body>
+<body @class(['guest' => ! auth()->check()])>
 @auth
-<header class="topbar">
-    <a class="brand" href="{{ route('dashboard') }}">SG Redes Sociais</a>
-    <nav>
-        <a href="{{ route('dashboard') }}" @class(['active' => request()->routeIs('dashboard')])>Insights</a>
-        @if (Route::has('publications.index'))
-            <a href="{{ route('publications.index') }}" @class(['active' => request()->routeIs('publications.*')])>Publicações</a>
-        @endif
-        <a href="{{ route('accounts.index') }}" @class(['active' => request()->routeIs('accounts.*')])>Contas</a>
-    </nav>
-    <form method="POST" action="{{ route('logout') }}">
-        @csrf
-        <button class="link" type="submit">Sair</button>
-    </form>
-</header>
-@endauth
-<main class="container">
-    @if (session('status'))
-        <div class="alert success" role="status">{{ session('status') }}</div>
-    @endif
-    @if (session('error'))
-        <div class="alert error" role="alert">{{ session('error') }}</div>
-    @endif
+@php
+    $nav = [
+        ['route' => 'dashboard', 'match' => 'dashboard', 'label' => 'Insights', 'icon' => 'chart'],
+        ['route' => 'publications.index', 'match' => 'publications.index|publications.create|publications.edit', 'label' => 'Publicações', 'icon' => 'calendar'],
+        ['route' => 'publications.lists.index', 'match' => 'publications.lists.*', 'label' => 'Listas de menções', 'icon' => 'at'],
+        ['route' => 'accounts.index', 'match' => 'accounts.*', 'label' => 'Contas', 'icon' => 'link'],
+    ];
+    $icons = [
+        'chart' => '<path d="M4 19V5M4 19h16M8 15l3-4 3 2 5-6"/>',
+        'calendar' => '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
+        'at' => '<circle cx="12" cy="12" r="3.5"/><path d="M15.5 12v1.5a2.5 2.5 0 0 0 5 0V12a8.5 8.5 0 1 0-3.3 6.7"/>',
+        'link' => '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+        'logout' => '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10"/>',
+    ];
+@endphp
+<div class="shell">
+    <aside class="sidebar" aria-label="Menu principal">
+        <a class="brand" href="{{ route('dashboard') }}">
+            <img class="brand-mark" src="{{ asset('img/sg-escudo.png') }}" alt="" width="34" height="43">
+            <span class="brand-text">SG Redes Sociais<small>Gestão do Instagram</small></span>
+        </a>
+        <nav>
+            @foreach ($nav as $item)
+                @continue(! Route::has($item['route']))
+                <a href="{{ route($item['route']) }}" @class(['active' => request()->routeIs(...explode('|', $item['match']))])>
+                    <svg viewBox="0 0 24 24" aria-hidden="true">{!! $icons[$item['icon']] !!}</svg>
+                    <span>{{ $item['label'] }}</span>
+                </a>
+            @endforeach
+        </nav>
+        <div class="sidebar-foot">
+            <span class="user" title="{{ auth()->user()->email }}">{{ auth()->user()->name }}</span>
+            <form method="POST" action="{{ route('logout') }}">
+                @csrf
+                <button type="submit" class="nav-button"><svg viewBox="0 0 24 24" aria-hidden="true">{!! $icons['logout'] !!}</svg><span>Sair</span></button>
+            </form>
+        </div>
+    </aside>
+    <main class="main">
+        <div class="container">
+            @include('layouts._alerts')
+            @yield('content')
+        </div>
+    </main>
+</div>
+@else
+<main class="guest-main">
+    @include('layouts._alerts')
     @yield('content')
 </main>
+@endauth
+@stack('scripts')
 </body>
 </html>

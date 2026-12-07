@@ -3,6 +3,7 @@
 @section('content')
 <div class="page-head">
     <div>
+        <div class="eyebrow">Conteúdo</div>
         <h1>Listas de menções</h1>
         <p class="muted">Grupos de perfis prontos para marcar em stories e posts.</p>
     </div>

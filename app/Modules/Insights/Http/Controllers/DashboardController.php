@@ -32,6 +32,15 @@ class DashboardController extends Controller
             ->get();
 
         $totals = $metrics->where('metric', '!=', 'followers')->groupBy('metric')->map->sum('value');
+
+        // Mesmo número de dias logo antes, para comparar.
+        $previousTotals = AccountMetric::where('instagram_account_id', $account->id)
+            ->where('metric', '!=', 'followers')
+            ->whereBetween('date', [$since->copy()->subDays($days)->toDateString(), $since->copy()->subDay()->toDateString()])
+            ->get()->groupBy('metric')->map->sum('value');
+
+        $series = fn (string $metric) => $metrics->where('metric', $metric)
+            ->mapWithKeys(fn ($m) => [$m->date->toDateString() => $m->value])->all();
         $daily = $metrics->groupBy(fn ($m) => $m->date->toDateString())
             ->map(fn ($rows) => $rows->pluck('value', 'metric'))
             ->sortKeysDesc();
@@ -55,8 +64,14 @@ class DashboardController extends Controller
             ->get();
 
         return view('insights::dashboard', compact(
-            'accounts', 'account', 'days', 'totals', 'daily', 'followersGrowth', 'posts', 'stories',
-        ) + ['periods' => self::PERIODS]);
+            'accounts', 'account', 'days', 'totals', 'previousTotals', 'daily', 'followersGrowth', 'posts', 'stories',
+        ) + [
+            'periods' => self::PERIODS,
+            'reachSeries' => $series('reach'),
+            'viewsSeries' => $series('views'),
+            'followersSeries' => $series('followers'),
+            'interactionsSeries' => $series('total_interactions'),
+        ]);
     }
 
     public function sync(InstagramAccount $account, InsightsSyncService $sync): RedirectResponse

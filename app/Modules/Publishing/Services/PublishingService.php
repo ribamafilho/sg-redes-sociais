@@ -98,7 +98,9 @@ class PublishingService
             $allReady = true;
             foreach ($publication->items as $item) {
                 if (! $item->container_id) {
-                    $item->update(['container_id' => $this->createContainer($account, $this->itemParams($item, carouselItem: true))]);
+                    $item->update(['container_id' => $this->createTaggedContainer(
+                        $account, $publication, fn () => $this->itemParams($item, carouselItem: true),
+                    )]);
                 }
                 $allReady = $this->containerReady($item->container_id, $token) && $allReady;
             }
@@ -114,7 +116,9 @@ class PublishingService
         }
 
         if (! $publication->container_id) {
-            $publication->update(['container_id' => $this->createContainer($account, $this->mainParams($publication))]);
+            $publication->update(['container_id' => $this->createTaggedContainer(
+                $account, $publication, fn () => $this->mainParams($publication),
+            )]);
         }
 
         return $this->containerReady($publication->container_id, $token);
@@ -213,6 +217,52 @@ class PublishingService
             'x' => round(($i + 1) / ($count + 1), 3),
             'y' => 0.9,
         ], $usernames, array_keys($usernames));
+    }
+
+    /**
+     * Cria o container e, se a Meta recusar algum perfil marcado ("Invalid user id"),
+     * descobre quais perfis são inválidos, tira só esses e cria de novo com os demais.
+     *
+     * @param  callable(): array  $params  recalculado depois de remover perfis
+     */
+    private function createTaggedContainer(InstagramAccount $account, Publication $publication, callable $params): string
+    {
+        $first = $params();
+        try {
+            return $this->createContainer($account, $first);
+        } catch (MetaApiException $e) {
+            if (! isset($first['user_tags']) || ! $this->isInvalidTagError($e)) {
+                throw $e;
+            }
+        }
+
+        $base = $first;
+        unset($base['user_tags']);
+        $invalid = [];
+        foreach (json_decode($first['user_tags'], true) as $tag) {
+            try {
+                // Container de teste só com este perfil; nunca é publicado e a Meta o descarta em 24h.
+                $this->createContainer($account, $base + ['user_tags' => json_encode([$tag])]);
+            } catch (MetaApiException $e) {
+                if (! $this->isInvalidTagError($e)) {
+                    throw $e;
+                }
+                $invalid[] = $tag['username'];
+            }
+        }
+
+        $publication->update([
+            'mentions' => array_values(array_diff($publication->mentions ?? [], $invalid)),
+            'skipped_mentions' => array_values(array_unique([...($publication->skipped_mentions ?? []), ...$invalid])),
+        ]);
+        Log::info("Publicação {$publication->id}: perfis não marcados", $invalid);
+
+        return $this->createContainer($account, $params());
+    }
+
+    private function isInvalidTagError(MetaApiException $e): bool
+    {
+        return (bool) preg_match('/invalid user|user ?id|user_tags|username/i', $e->getMessage());
     }
 
     private function createContainer(InstagramAccount $account, array $params): string

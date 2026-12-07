@@ -89,6 +89,32 @@ class PublishingServiceTest extends TestCase
             && ! isset($r['caption']));
     }
 
+    public function test_invalid_mention_is_dropped_and_others_are_kept(): void
+    {
+        Http::fake(function (Request $r) {
+            if (str_ends_with($r->url(), '/ig1/media_publish')) {
+                return Http::response(['id' => 's1']);
+            }
+            if (str_ends_with($r->url(), '/ig1/media')) {
+                return str_contains($r['user_tags'] ?? '', 'naoexiste')
+                    ? Http::response(['error' => ['message' => 'Invalid user id', 'code' => 100]], 400)
+                    : Http::response(['id' => 'c1']);
+            }
+
+            return Http::response(['status_code' => 'FINISHED', 'permalink' => 'x']);
+        });
+        $p = $this->makePublication('story', ['image'], ['mentions' => ['amigo', 'naoexiste', 'parceiro']]);
+
+        app(PublishingService::class)->processDue();
+
+        $p->refresh();
+        $this->assertSame(Publication::STATUS_PUBLISHED, $p->status);
+        $this->assertSame(['amigo', 'parceiro'], $p->mentions);
+        $this->assertSame(['naoexiste'], $p->skipped_mentions);
+        Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/ig1/media')
+            && json_decode($r['user_tags'] ?? '[]', true) === [['username' => 'amigo'], ['username' => 'parceiro']]);
+    }
+
     public function test_image_scheduled_in_future_is_not_touched(): void
     {
         Http::fake();

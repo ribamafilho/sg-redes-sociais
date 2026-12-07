@@ -46,7 +46,7 @@ class Publication extends Model
     public const MAX_MENTIONS = 20;
 
     protected $fillable = [
-        'instagram_account_id', 'type', 'caption', 'mentions', 'share_to_feed', 'scheduled_at', 'status',
+        'instagram_account_id', 'type', 'caption', 'mentions', 'skipped_mentions', 'share_to_feed', 'scheduled_at', 'status',
         'container_id', 'ig_media_id', 'permalink', 'error', 'attempts', 'processing_started_at',
         'published_at', 'created_by',
     ];
@@ -55,6 +55,7 @@ class Publication extends Model
     {
         return [
             'mentions' => 'array',
+            'skipped_mentions' => 'array',
             'share_to_feed' => 'boolean',
             'scheduled_at' => 'datetime',
             'processing_started_at' => 'datetime',

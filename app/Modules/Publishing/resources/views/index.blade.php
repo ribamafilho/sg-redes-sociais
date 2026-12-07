@@ -9,6 +9,7 @@
 @section('content')
 <div class="page-head">
     <div>
+        <div class="eyebrow">Conteúdo</div>
         <h1>Publicações</h1>
         <p class="muted">Posts, carrosséis, reels e stories agendados ou publicados pelo sistema.</p>
     </div>
@@ -19,7 +20,7 @@
 </div>
 
 <section class="card">
-    <h2>Próximas e com problema <span class="muted">({{ $upcoming->count() }})</span></h2>
+    <h2>Agendadas e pendentes <span class="muted">({{ $upcoming->count() }})</span></h2>
     @if ($upcoming->isEmpty())
         <p class="muted">Nada agendado. Clique em “Nova publicação”.</p>
     @else
@@ -30,7 +31,7 @@
             @foreach ($upcoming as $p)
                 <tr>
                     <td>{{ $p->scheduled_at->timezone($tz)->format('d/m/Y H:i') }}</td>
-                    <td>{{ $p->typeLabel() }}<br><span class="muted small">{{ $p->items->count() }} arquivo(s)</span></td>
+                    <td><span class="type-pill">{{ $p->typeLabel() }}</span><br><span class="muted small">{{ $p->items->count() }} arquivo(s)</span></td>
                     <td class="caption">{{ \Illuminate\Support\Str::limit($p->caption ?: '(sem legenda)', 80) }}</td>
                     <td class="small">{{ $p->mentions ? '@'.implode(' @', $p->mentions) : '–' }}</td>
                     <td>
@@ -71,7 +72,7 @@
             @foreach ($recent as $p)
                 <tr>
                     <td>{{ ($p->published_at ?? $p->scheduled_at)->timezone($tz)->format('d/m/Y H:i') }}</td>
-                    <td>{{ $p->typeLabel() }}</td>
+                    <td><span class="type-pill">{{ $p->typeLabel() }}</span></td>
                     <td class="caption">
                         @if ($p->permalink)
                             <a href="{{ $p->permalink }}" target="_blank" rel="noopener">{{ \Illuminate\Support\Str::limit($p->caption ?: 'Ver no Instagram', 80) }}</a>
@@ -79,7 +80,10 @@
                             {{ \Illuminate\Support\Str::limit($p->caption ?: '(sem legenda)', 80) }}
                         @endif
                     </td>
-                    <td><span class="badge {{ $badge($p) }}">{{ $p->statusLabel() }}</span></td>
+                    <td>
+                        <span class="badge {{ $badge($p) }}">{{ $p->statusLabel() }}</span>
+                        @if ($p->skipped_mentions)<br><span class="small muted">Não marcados (perfil não encontrado): {{ '@'.implode(' @', $p->skipped_mentions) }}</span>@endif
+                    </td>
                 </tr>
             @endforeach
             </tbody>

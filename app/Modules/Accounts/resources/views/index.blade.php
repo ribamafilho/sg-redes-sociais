@@ -2,7 +2,10 @@
 @section('title', 'Contas')
 @section('content')
 <div class="page-head">
-    <h1>Contas do Instagram</h1>
+    <div>
+        <div class="eyebrow">Configurações</div>
+        <h1>Contas do Instagram</h1>
+    </div>
     @if ($configured)
         <form method="POST" action="{{ route('accounts.connect') }}">
             @csrf

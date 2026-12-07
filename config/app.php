@@ -70,6 +70,9 @@ return [
     // Senha (cabeçalho X-Cron-Auth) que o cron envia ao chamar o endereço /cron.
     'cron_token' => env('CRON_TOKEN'),
 
+    // E-mail de contato mostrado na política de privacidade (opcional).
+    'contact_email' => env('CONTACT_EMAIL'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration

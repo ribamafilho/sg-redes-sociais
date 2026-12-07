@@ -7,6 +7,10 @@ use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/painel');
 
+// Páginas públicas exigidas pela Meta no cadastro do app.
+Route::view('/privacidade', 'legal.privacidade')->name('legal.privacy');
+Route::view('/exclusao-de-dados', 'legal.exclusao')->name('legal.data-deletion');
+
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'show'])->name('login');
     Route::post('/login', [LoginController::class, 'login']);

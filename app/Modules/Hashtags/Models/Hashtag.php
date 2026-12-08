@@ -13,6 +13,9 @@ class Hashtag extends Model
 
     public const STATUS_ERROR = 'error';
 
+    /** A Meta ainda não aprovou o recurso de busca por hashtag para o app. */
+    public const STATUS_BLOCKED = 'blocked';
+
     /** Limite da Meta: hashtags diferentes consultadas em 7 dias. */
     public const WEEKLY_LIMIT = 30;
 
@@ -61,6 +64,7 @@ class Hashtag extends Model
         return match ($this->status) {
             self::STATUS_ACTIVE => 'Atualizada',
             self::STATUS_ERROR => 'Erro',
+            self::STATUS_BLOCKED => 'Aguardando a Meta',
             default => 'Aguardando coleta',
         };
     }

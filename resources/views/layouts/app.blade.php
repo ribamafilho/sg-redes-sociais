@@ -6,7 +6,7 @@
     <meta name="robots" content="noindex, nofollow">
     <title>@yield('title', 'Painel') · SG Redes Sociais</title>
     <link rel="icon" type="image/png" href="{{ asset('favicon.png') }}">
-    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=7">
+    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=8">
     @stack('head')
 </head>
 <body @class(['guest' => ! auth()->check()])>
@@ -42,7 +42,12 @@
             <img class="brand-mark" src="{{ asset('img/sg-escudo.png') }}" alt="" width="34" height="43">
             <span class="brand-text">SG Redes Sociais<small>Gestão do Instagram</small></span>
         </a>
-        <nav>
+        <button type="button" class="menu-toggle" aria-controls="main-nav" aria-expanded="false" aria-label="Abrir menu"
+            onclick="var o=document.body.classList.toggle('nav-open');this.setAttribute('aria-expanded',o);this.setAttribute('aria-label',o?'Fechar menu':'Abrir menu')">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-open" d="M4 7h16M4 12h16M4 17h16"/><path class="i-close" d="M6 6l12 12M18 6 6 18"/></svg>
+            @if (! empty($systemBanner['alerts']))<b class="nav-badge">{{ $systemBanner['alerts'] }}</b>@endif
+        </button>
+        <nav id="main-nav">
             @foreach ($nav as $item)
                 @continue(! Route::has($item['route']))
                 <a href="{{ route($item['route']) }}" @class(['active' => request()->routeIs(...explode('|', $item['match']))])>

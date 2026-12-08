@@ -28,6 +28,19 @@
     </form>
 </section>
 
+@if ($hashtags->contains('status', \App\Modules\Hashtags\Models\Hashtag::STATUS_BLOCKED))
+    <section class="card setup-card">
+        <h2>A Meta precisa aprovar a busca por hashtag</h2>
+        <p class="muted">Suas hashtags estão guardadas e a coleta começa sozinha assim que a Meta liberar. Essa é uma exigência da própria Meta para qualquer app, não um erro do sistema.</p>
+        <ol class="steps">
+            <li>Em <strong>developers.facebook.com</strong>, abra o app <strong>manySG</strong> › <strong>Análise do app</strong> › <strong>Permissões e recursos</strong>.</li>
+            <li>Peça o <strong>Acesso Avançado</strong> ao recurso <strong>Instagram Public Content Access</strong>.</li>
+            <li>A Meta pede a verificação da empresa (CNPJ), uma explicação de uso e um vídeo curto mostrando esta tela. A análise costuma levar alguns dias.</li>
+        </ol>
+        <p class="muted small">Enquanto isso, as abas Concorrentes e Ideias funcionam normalmente.</p>
+    </section>
+@endif
+
 @if ($hashtags->isEmpty())
     <section class="card empty-state">
         <h2>Adicione de 3 a 8 hashtags do seu nicho</h2>
@@ -38,7 +51,7 @@
     <div class="tag-list">
         <a href="{{ route('hashtags.index', ['ver' => request('ver')]) }}" @class(['tag-chip', 'active' => ! $selected])>Todas</a>
         @foreach ($hashtags as $h)
-            <span @class(['tag-chip', 'active' => $selected?->is($h), 'error' => $h->status === 'error'])>
+            <span @class(['tag-chip', 'active' => $selected?->is($h), 'error' => $h->status === 'error', 'waiting' => $h->status === 'blocked'])>
                 <a href="{{ route('hashtags.index', ['tag' => $h->name, 'ver' => request('ver')]) }}" title="{{ $h->last_error ?? $h->media_count.' posts coletados' }}">#{{ $h->name }}</a>
                 <form method="POST" action="{{ route('hashtags.destroy', $h) }}" onsubmit="return confirm('Parar de acompanhar #{{ $h->name }}?')">@csrf @method('DELETE')<button type="submit" aria-label="Remover #{{ $h->name }}">×</button></form>
             </span>

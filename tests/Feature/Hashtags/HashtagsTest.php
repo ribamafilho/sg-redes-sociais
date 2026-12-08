@@ -84,8 +84,14 @@ class HashtagsTest extends TestCase
         Http::fake(['*' => Http::response(['error' => ['message' => '(#10) Application does not have permission for this action', 'code' => 10]], 400)]);
 
         $this->post(route('hashtags.store'), ['names' => 'seguroauto'])
-            ->assertSessionHas('error', fn ($e) => str_contains($e, 'Instagram Public Content Access'));
-        $this->assertSame(Hashtag::STATUS_ERROR, Hashtag::sole()->status);
+            ->assertSessionHas('status', fn ($s) => str_contains($s, 'quando a Meta aprovar'))
+            ->assertSessionMissing('error');
+        $this->assertSame(Hashtag::STATUS_BLOCKED, Hashtag::sole()->status);
+
+        $this->get(route('hashtags.index'))->assertOk()
+            ->assertSee('A Meta precisa aprovar a busca por hashtag')
+            ->assertSee('Instagram Public Content Access')
+            ->assertDontSee('(#10)');
     }
 
     public function test_invalid_names_and_daily_command(): void

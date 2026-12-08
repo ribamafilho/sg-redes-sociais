@@ -69,6 +69,11 @@ class HashtagSyncService
             if ($e->isAuthError() || $e->isRateLimit()) {
                 throw $e;
             }
+            if (self::isFeatureBlocked($e)) {
+                $hashtag->update(['status' => Hashtag::STATUS_BLOCKED, 'last_error' => 'A busca por hashtag ainda não foi aprovada pela Meta para o app.']);
+
+                return;
+            }
             $hashtag->update(['status' => Hashtag::STATUS_ERROR, 'last_error' => $this->explain($e)]);
 
             return;
@@ -111,17 +116,18 @@ class HashtagSyncService
         HashtagQuery::create(['name' => $hashtag->name, 'queried_at' => now()]);
     }
 
+    public static function isFeatureBlocked(MetaApiException $e): bool
+    {
+        return $e->metaCode === 10 || $e->metaCode === 200 || (bool) preg_match('/permission|public content|feature|review/i', $e->getMessage());
+    }
+
     private function explain(MetaApiException $e): string
     {
         $msg = $e->getMessage();
-        if ($e->metaCode === 10 || $e->metaCode === 200 || preg_match('/permission|public content|feature/i', $msg)) {
-            return 'A Meta ainda não liberou a busca por hashtag para o app. No painel do app Meta, em Casos de uso, '
-                .'adicione o recurso "Instagram Public Content Access" e tente de novo. ('.$msg.')';
-        }
         if (preg_match('/sensitive|offensive/i', $msg)) {
             return 'A Meta bloqueia essa hashtag por considerá-la sensível.';
         }
 
-        return $msg;
+        return 'A Meta não devolveu os posts desta hashtag. Tente de novo mais tarde.';
     }
 }

@@ -64,6 +64,7 @@ class HashtagController extends Controller
 
         $viewer = $this->sync->viewer();
         $ok = 0;
+        $blocked = 0;
         $errors = [];
         @set_time_limit(120);
         foreach ($new as $name) {
@@ -76,12 +77,20 @@ class HashtagController extends Controller
                 continue;
             }
             $hashtag->refresh();
-            $hashtag->status === Hashtag::STATUS_ACTIVE ? $ok++ : $errors[] = "#{$name}: {$hashtag->last_error}";
+            match ($hashtag->status) {
+                Hashtag::STATUS_ACTIVE => $ok++,
+                Hashtag::STATUS_BLOCKED => $blocked++,
+                default => $errors[] = "#{$name}: {$hashtag->last_error}",
+            };
         }
 
         $redirect = redirect()->route('hashtags.index');
         if ($ok) {
             $redirect->with('status', $ok === 1 ? '1 hashtag adicionada.' : "{$ok} hashtags adicionadas.");
+        }
+        if ($blocked) {
+            $redirect->with('status', ($blocked === 1 ? 'Hashtag guardada.' : "{$blocked} hashtags guardadas.")
+                .' A coleta começa sozinha quando a Meta aprovar a busca por hashtag (veja abaixo).');
         }
         if ($errors) {
             $redirect->with('error', implode(' ', $errors));

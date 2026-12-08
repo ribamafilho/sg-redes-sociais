@@ -76,8 +76,12 @@ class MetaConnectController extends Controller
 
     public function destroy(InstagramAccount $account): RedirectResponse
     {
-        $account->delete();
+        // Não apaga: agendamentos, publicações e histórico continuam guardados.
+        // Ao conectar de novo a mesma conta, tudo volta a funcionar de onde parou.
+        $account->update(['status' => InstagramAccount::STATUS_DISCONNECTED, 'last_error' => null]);
+        \App\Support\System\Alerts::resolve('conta:'.$account->id);
+        \App\Support\System\Activity::log('contas', 'desconectada', "@{$account->username} desconectada por você (dados mantidos)");
 
-        return redirect()->route('accounts.index')->with('status', "Conta @{$account->username} desconectada.");
+        return redirect()->route('accounts.index')->with('status', "Conta @{$account->username} desconectada. Agendamentos e histórico foram mantidos e voltam a valer quando você conectar de novo.");
     }
 }

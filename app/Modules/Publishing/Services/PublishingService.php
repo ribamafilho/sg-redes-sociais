@@ -55,7 +55,13 @@ class PublishingService
     {
         $account = $publication->account;
         if (! $account || $account->status !== InstagramAccount::STATUS_ACTIVE) {
-            $this->fail($publication, 'A conta do Instagram precisa ser reconectada.');
+            // Espera até 24h pela reconexão; depois disso, publicar fora de hora não faz sentido.
+            if ($account && $publication->scheduled_at->gt(now()->subHours(24))) {
+                $publication->update(['error' => 'Aguardando a conta ser conectada de novo para publicar.']);
+
+                return;
+            }
+            $this->fail($publication, 'A conta do Instagram ficou desconectada e o horário passou. Reagende.');
 
             return;
         }
@@ -363,15 +369,20 @@ class PublishingService
             $publication->typeLabel()." agendado para ".$publication->scheduled_at?->format('d/m H:i')." não foi publicado: {$message}");
     }
 
-    /** Apaga do servidor as mídias de publicações concluídas há alguns dias. */
+    /**
+     * Libera espaço na hospedagem: apaga as mídias de publicações concluídas (publicadas, canceladas
+     * ou com falha) há mais de N dias e arquivos soltos que nenhuma publicação usa. O post continua no Instagram.
+     */
     public function cleanupMedia(MediaStorage $storage): int
     {
-        $days = (int) config('publishing.keep_media_days', 7);
+        $days = (int) config('publishing.keep_media_days', 60);
+        $limit = now()->subDays($days);
         $removed = 0;
 
         Publication::with('items')
-            ->whereIn('status', [Publication::STATUS_PUBLISHED, Publication::STATUS_CANCELLED])
-            ->where('updated_at', '<', now()->subDays($days))
+            ->whereIn('status', [Publication::STATUS_PUBLISHED, Publication::STATUS_CANCELLED, Publication::STATUS_FAILED])
+            ->where('updated_at', '<', $limit)
+            ->whereNull('media_removed_at')
             ->each(function (Publication $publication) use ($storage, &$removed) {
                 foreach ($publication->items as $item) {
                     $storage->delete($item->path);
@@ -380,7 +391,18 @@ class PublishingService
                 if ($publication->cover_path) {
                     $storage->delete($publication->cover_path);
                 }
+                $publication->update(['media_removed_at' => now()]);
             });
+
+        // Arquivos que ficaram sem dono (por exemplo, de publicações apagadas).
+        $used = PublicationItem::pluck('path')->merge(Publication::whereNotNull('cover_path')->pluck('cover_path'))->flip();
+        foreach (glob($storage->absolutePath('[0-9][0-9][0-9][0-9]/[0-9][0-9]/*')) ?: [] as $file) {
+            $relative = substr($file, strlen($storage->absolutePath('')));
+            if (is_file($file) && filemtime($file) < $limit->getTimestamp() && ! $used->has($relative)) {
+                @unlink($file);
+                $removed++;
+            }
+        }
 
         return $removed;
     }

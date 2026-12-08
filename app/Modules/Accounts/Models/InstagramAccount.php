@@ -11,6 +11,9 @@ class InstagramAccount extends Model
 
     public const STATUS_NEEDS_RECONNECT = 'needs_reconnect';
 
+    /** Desconectada por você: nada roda, mas agendamentos e histórico ficam guardados. */
+    public const STATUS_DISCONNECTED = 'disconnected';
+
     protected $fillable = [
         'ig_user_id', 'username', 'name', 'profile_picture_url', 'followers_count', 'media_count',
         'page_id', 'page_name', 'access_token', 'token_expires_at', 'status', 'last_error',
@@ -35,6 +38,9 @@ class InstagramAccount extends Model
 
     public function markNeedsReconnect(string $error): void
     {
+        if ($this->status === self::STATUS_DISCONNECTED) {
+            return;
+        }
         $wasActive = $this->status === self::STATUS_ACTIVE;
         $this->update(['status' => self::STATUS_NEEDS_RECONNECT, 'last_error' => $error]);
         if ($wasActive) {

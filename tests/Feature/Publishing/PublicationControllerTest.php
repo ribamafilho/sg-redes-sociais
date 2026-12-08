@@ -267,9 +267,22 @@ class PublicationControllerTest extends TestCase
         $p = Publication::sole();
         $file = $this->mediaDir.'/'.$p->items()->first()->path;
         $p->update(['status' => Publication::STATUS_PUBLISHED]);
-        Publication::whereKey($p->id)->update(['updated_at' => now()->subDays(8)]);
+        Publication::whereKey($p->id)->update(['updated_at' => now()->subDays(30)]);
+        $this->artisan('instagram:publish-due --cleanup')->assertSuccessful();
+        $this->assertFileExists($file, 'fica 60 dias no servidor');
+
+        Publication::whereKey($p->id)->update(['updated_at' => now()->subDays(61)]);
+        $orphan = $this->mediaDir.'/2026/01/sobra.jpg';
+        @mkdir(dirname($orphan), 0755, true);
+        file_put_contents($orphan, 'x');
+        touch($orphan, now()->subDays(70)->getTimestamp());
+        $recent = $this->mediaDir.'/2026/01/nova.jpg';
+        file_put_contents($recent, 'x');
 
         $this->artisan('instagram:publish-due --cleanup')->assertSuccessful();
         $this->assertFileDoesNotExist($file);
+        $this->assertFileDoesNotExist($orphan);
+        $this->assertFileExists($recent);
+        $this->assertNotNull($p->fresh()->media_removed_at);
     }
 }

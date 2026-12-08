@@ -36,16 +36,20 @@
                     <td>
                         @if ($account->status === 'active')
                             <span class="badge ok">Ativa</span>
+                        @elseif ($account->status === 'disconnected')
+                            <span class="badge muted-badge">Desconectada</span>
                         @else
                             <span class="badge warn" title="{{ $account->last_error }}">Reconectar</span>
                         @endif
                     </td>
                     <td>{{ $account->last_synced_at?->timezone(config('app.timezone'))->format('d/m/Y H:i') ?? 'Nunca' }}</td>
                     <td>
-                        <form method="POST" action="{{ route('accounts.destroy', $account) }}" onsubmit="return confirm('Desconectar esta conta? Os dados coletados serão apagados.')">
+                        @if ($account->status !== 'disconnected')
+                        <form method="POST" action="{{ route('accounts.destroy', $account) }}" onsubmit="return confirm('Desconectar esta conta? Publicações agendadas e automações ficam pausadas até você conectar de novo. Nada é apagado.')">
                             @csrf @method('DELETE')
                             <button class="link danger" type="submit">Desconectar</button>
                         </form>
+                        @endif
                     </td>
                 </tr>
             @endforeach

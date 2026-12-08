@@ -7,6 +7,7 @@ use App\Modules\Accounts\Models\InstagramAccount;
 use App\Modules\System\Console\BackupCommand;
 use App\Modules\System\Models\ActivityLog;
 use App\Modules\System\Models\SystemAlert;
+use App\Modules\System\Services\BackupRestorer;
 use App\Support\Cron\CronRunner;
 use App\Support\Meta\MetaUsage;
 use Illuminate\Http\JsonResponse;
@@ -34,7 +35,7 @@ class SystemController extends Controller
             'tasks' => collect($cron->tasks())->map(fn ($t) => ['task' => $t, 'last' => $cron->lastRun($t)]),
             'heartbeat' => $cron->heartbeat(),
             'usage' => MetaUsage::current(),
-            'accounts' => InstagramAccount::all(),
+            'accounts' => InstagramAccount::where('status', '!=', InstagramAccount::STATUS_DISCONNECTED)->get(),
             'backups' => $backups,
             'alertEmail' => config('system.alert_email'),
             'mailReady' => config('mail.default') !== 'log',
@@ -58,9 +59,58 @@ class SystemController extends Controller
     public function download(string $file): BinaryFileResponse
     {
         $path = BackupCommand::dir().'/'.basename($file);
-        abort_unless(preg_match('/^backup-[\d-]+\.json\.gz$/', basename($file)) && is_file($path), 404);
+        abort_unless(preg_match('/^backup-[\w-]+\.json\.gz$/', basename($file)) && is_file($path), 404);
 
         return response()->download($path);
+    }
+
+    public function restore(Request $request, string $file, BackupRestorer $restorer): RedirectResponse
+    {
+        $request->validate(['confirmacao' => ['required', 'in:RESTAURAR']], ['confirmacao.*' => 'Digite RESTAURAR para confirmar.']);
+        try {
+            BackupRestorer::path($file);
+            if (Artisan::call('app:backup', ['--suffix' => '-antes-de-restaurar']) !== 0) {
+                return back()->with('error', 'Não consegui salvar uma cópia do estado atual, então não restaurei nada.');
+            }
+            $restorer->restoreAll($file);
+        } catch (\Throwable $e) {
+            return back()->with('error', 'A restauração falhou e nada foi alterado: '.$e->getMessage());
+        }
+
+        return redirect()->route('system.index')->with('status', 'Banco restaurado. O estado de antes foi guardado como um backup novo, caso queira voltar.');
+    }
+
+    public function recover(string $file, BackupRestorer $restorer): RedirectResponse
+    {
+        try {
+            $count = $restorer->recoverAccountData($file);
+        } catch (\Throwable $e) {
+            return back()->with('error', 'Não foi possível recuperar: '.$e->getMessage());
+        }
+        if (array_sum($count) === 0) {
+            return back()->with('status', 'Esse backup não tem nada que esteja faltando hoje.');
+        }
+
+        return back()->with('status', 'Recuperado: '.collect($count)->filter()->map(fn ($n, $k) => "{$n} {$k}")->join(', ').'.');
+    }
+
+    public function upload(Request $request): RedirectResponse
+    {
+        $request->validate(['arquivo' => ['required', 'file', 'max:204800']], [], ['arquivo' => 'arquivo de backup']);
+        $original = $request->file('arquivo')->getClientOriginalName();
+        $name = preg_match('/^backup-[\w-]+\.json\.gz$/', $original) ? $original : 'backup-enviado-'.now()->format('Y-m-d-His').'.json.gz';
+        $head = @gzopen($request->file('arquivo')->getRealPath(), 'rb');
+        $first = $head ? json_decode((string) gzgets($head), true) : null;
+        $head && gzclose($head);
+        if (! isset($first['table'])) {
+            return back()->withErrors(['arquivo' => 'Esse arquivo não é um backup do sistema.']);
+        }
+        if (! is_dir(BackupCommand::dir())) {
+            mkdir(BackupCommand::dir(), 0750, true);
+        }
+        $request->file('arquivo')->move(BackupCommand::dir(), $name);
+
+        return back()->with('status', "Backup {$name} enviado. Agora é só escolher restaurar.");
     }
 
     /** Endereço público e simples para monitoramento externo: 200 se o cron está vivo, 503 se não. */

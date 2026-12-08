@@ -15,6 +15,7 @@ return [
     // Tentativas antes de desistir quando a Meta devolve erro.
     'max_attempts' => 3,
 
-    // Apaga do servidor as mídias de publicações concluídas há mais de N dias.
-    'keep_media_days' => 7,
+    // Apaga do servidor as mídias de publicações concluídas (publicadas, canceladas ou com falha)
+    // há mais de N dias, e arquivos soltos que nenhuma publicação usa.
+    'keep_media_days' => (int) env('PUBLISHING_KEEP_MEDIA_DAYS', 60),
 ];

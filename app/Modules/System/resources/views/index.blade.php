@@ -93,12 +93,34 @@
             <h2>Backups</h2>
             <form method="POST" action="{{ route('system.backup') }}">@csrf<button class="btn secondary small" type="submit">Fazer backup agora</button></form>
         </div>
+        <p class="muted small">Cada backup é uma cópia do <strong>banco de dados</strong>: contas, agendamentos e publicações, listas de menções, métricas, concorrentes, hashtags, ideias, regras de automação, alertas e histórico. As mídias enviadas (fotos e vídeos) não entram: elas ficam em <code>public/midia</code> no servidor.</p>
         @forelse ($backups as $b)
-            <p class="small"><a href="{{ route('system.backup.download', $b['name']) }}">{{ $b['at']->format('d/m/Y H:i') }}</a> <span class="muted">· {{ $b['size'] }}</span></p>
+            <details class="backup-row">
+                <summary><strong>{{ $b['at']->format('d/m/Y H:i') }}</strong> <span class="muted">· {{ $b['size'] }}</span></summary>
+                <div class="backup-actions">
+                    <a class="btn secondary small" href="{{ route('system.backup.download', $b['name']) }}">Baixar</a>
+                    <form method="POST" action="{{ route('system.backup.recover', $b['name']) }}">@csrf
+                        <button class="btn secondary small" type="submit" title="Traz de volta agendamentos, publicações e métricas de uma conta que foi desconectada e conectada de novo. Não apaga nada.">Recuperar agendamentos apagados</button>
+                    </form>
+                    <form method="POST" action="{{ route('system.backup.restore', $b['name']) }}" class="restore-form" onsubmit="return confirm('Voltar TODO o sistema para {{ $b['at']->format('d/m/Y H:i') }}? O que foi feito depois disso será desfeito (antes, uma cópia do estado atual é salva).')">@csrf
+                        <label class="small" for="conf-{{ $loop->index }}">Voltar o sistema inteiro para este momento: digite <strong>RESTAURAR</strong></label>
+                        <div class="inline-form">
+                            <input id="conf-{{ $loop->index }}" name="confirmacao" type="text" autocomplete="off" required>
+                            <button class="btn danger small" type="submit">Restaurar</button>
+                        </div>
+                    </form>
+                </div>
+            </details>
         @empty
             <p class="muted">Nenhum backup ainda.</p>
         @endforelse
-        <p class="muted small">Guardados por {{ config('system.backup_days') }} dias no servidor. Baixe um de vez em quando para guardar fora.</p>
+        @error('confirmacao')<p class="field-error small">{{ $message }}</p>@enderror
+        <form method="POST" action="{{ route('system.backup.upload') }}" enctype="multipart/form-data" class="upload-backup">@csrf
+            <label class="small" for="arquivo">Enviar um backup baixado antes (para restaurar num servidor novo, por exemplo)</label>
+            <div class="inline-form"><input id="arquivo" name="arquivo" type="file" accept=".gz" required><button class="btn secondary small" type="submit">Enviar</button></div>
+            @error('arquivo')<p class="field-error small">{{ $message }}</p>@enderror
+        </form>
+        <p class="muted small">Feito todo dia de madrugada e guardado por {{ config('system.backup_days') }} dias. Baixe um de vez em quando para guardar fora do servidor.</p>
     </section>
     <section class="card">
         <h2>Tarefas automáticas</h2>

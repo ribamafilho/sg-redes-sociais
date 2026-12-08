@@ -16,7 +16,9 @@ use Throwable;
 class BackupCommand extends Command
 {
     protected $signature = 'app:backup
-        {--restore= : nome do arquivo de backup a restaurar}
+        {--restore= : nome do arquivo de backup a restaurar (volta o banco inteiro)}
+        {--recover= : nome do arquivo de backup de onde recuperar agendamentos e histórico de uma conta apagada}
+        {--suffix= : complemento no nome do arquivo}
         {--force : confirma a restauração (apaga os dados atuais das tabelas do backup)}';
 
     protected $description = 'Faz (ou restaura) o backup diário do banco de dados';
@@ -31,16 +33,35 @@ class BackupCommand extends Command
 
     public function handle(): int
     {
-        return $this->option('restore') ? $this->restore((string) $this->option('restore')) : $this->backup();
+        if ($this->option('recover')) {
+            try {
+                $count = app(\App\Modules\System\Services\BackupRestorer::class)->recoverAccountData((string) $this->option('recover'));
+            } catch (\RuntimeException $e) {
+                $this->error($e->getMessage());
+
+                return self::FAILURE;
+            }
+            foreach ($count as $what => $n) {
+                $this->line("{$n} {$what}");
+            }
+
+            return self::SUCCESS;
+        }
+
+        return $this->option('restore') ? $this->restore((string) $this->option('restore')) : $this->backup((string) $this->option('suffix'));
     }
 
-    private function backup(): int
+    private function backup(string $suffix = ''): int
     {
         @set_time_limit(300);
         if (! is_dir(self::dir())) {
             mkdir(self::dir(), 0750, true);
         }
-        $file = self::dir().'/backup-'.now()->format('Y-m-d-His').'.json.gz';
+        $base = self::dir().'/backup-'.now()->format('Y-m-d-His').$suffix;
+        $file = $base.'.json.gz';
+        for ($i = 2; is_file($file); $i++) {
+            $file = "{$base}-{$i}.json.gz";
+        }
 
         try {
             $gz = gzopen($file, 'wb6');
@@ -81,51 +102,23 @@ class BackupCommand extends Command
 
     private function restore(string $name): int
     {
-        $file = self::dir().'/'.basename($name);
-        if (! is_file($file)) {
-            $this->error('Arquivo não encontrado: '.$file);
-
-            return self::FAILURE;
-        }
         if (! $this->option('force')) {
-            $this->warn('A restauração apaga os dados atuais das tabelas do backup. Rode de novo com --force para confirmar.');
+            $this->warn('A restauração troca TODOS os dados atuais pelos do backup. Antes, uma cópia do estado atual é salva. Rode de novo com --force para confirmar.');
 
             return self::FAILURE;
         }
-
-        @set_time_limit(600);
-        $gz = gzopen($file, 'rb');
-        $table = null;
-        $batch = [];
-        $flush = function () use (&$batch, &$table) {
-            if ($batch && $table) {
-                DB::table($table)->insert($batch);
-            }
-            $batch = [];
-        };
-
-        Schema::disableForeignKeyConstraints();
         try {
-            while (($line = gzgets($gz)) !== false) {
-                $data = json_decode($line, true);
-                if (isset($data['table'])) {
-                    $flush();
-                    $table = $data['table'];
-                    DB::table($table)->delete();
-                } elseif (isset($data['row']) && $table) {
-                    $batch[] = $data['row'];
-                    if (count($batch) >= 200) {
-                        $flush();
-                    }
-                }
+            \App\Modules\System\Services\BackupRestorer::path($name);
+            if ($this->backup('-antes-de-restaurar') !== self::SUCCESS) {
+                return self::FAILURE;
             }
-            $flush();
-        } finally {
-            gzclose($gz);
-            Schema::enableForeignKeyConstraints();
-        }
+            app(\App\Modules\System\Services\BackupRestorer::class)->restoreAll($name);
+        } catch (\RuntimeException $e) {
+            $this->error($e->getMessage());
 
-        $this->info('Backup restaurado.');
+            return self::FAILURE;
+        }
+        $this->info('Backup restaurado. O estado anterior foi salvo como um backup novo.');
 
         return self::SUCCESS;
     }

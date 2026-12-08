@@ -10,4 +10,7 @@ Route::middleware(['web', 'auth'])->prefix('sistema')->name('system.')->group(fu
     Route::post('/alertas/{alert}/resolver', [SystemController::class, 'resolveAlert'])->name('alerts.resolve');
     Route::post('/backup', [SystemController::class, 'backupNow'])->name('backup');
     Route::get('/backup/{file}', [SystemController::class, 'download'])->name('backup.download');
+    Route::post('/backup/{file}/restaurar', [SystemController::class, 'restore'])->name('backup.restore');
+    Route::post('/backup/{file}/recuperar', [SystemController::class, 'recover'])->name('backup.recover');
+    Route::post('/backup-enviar', [SystemController::class, 'upload'])->name('backup.upload');
 });

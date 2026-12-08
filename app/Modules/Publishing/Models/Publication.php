@@ -60,7 +60,7 @@ class Publication extends Model
     protected $fillable = [
         'instagram_account_id', 'type', 'caption', 'mentions', 'skipped_mentions', 'share_to_feed', 'trial_graduation', 'cover_path', 'collaborators', 'location_id', 'location_name', 'scheduled_at', 'status',
         'container_id', 'ig_media_id', 'permalink', 'error', 'attempts', 'processing_started_at',
-        'published_at', 'created_by',
+        'published_at', 'created_by', 'media_removed_at',
     ];
 
     protected function casts(): array
@@ -73,6 +73,7 @@ class Publication extends Model
             'scheduled_at' => 'datetime',
             'processing_started_at' => 'datetime',
             'published_at' => 'datetime',
+            'media_removed_at' => 'datetime',
         ];
     }
 
@@ -89,6 +90,30 @@ class Publication extends Model
     public function coverUrl(): ?string
     {
         return $this->cover_path ? app(\App\Modules\Publishing\Services\MediaStorage::class)->url($this->cover_path) : null;
+    }
+
+    /**
+     * Miniatura para as listas: capa, primeira foto ou primeiro vídeo do servidor.
+     * Depois que as mídias saem do servidor, usa a imagem que a Meta guarda do post.
+     *
+     * @return array{url: string, video: bool}|null
+     */
+    public function preview(): ?array
+    {
+        if ($this->media_removed_at) {
+            $meta = $this->ig_media_id
+                ? \App\Modules\Insights\Models\Media::where('ig_media_id', $this->ig_media_id)->first()
+                : null;
+            $url = $meta?->thumbnail_url ?: ($meta && $meta->media_type !== 'VIDEO' ? $meta->media_url : null);
+
+            return $url ? ['url' => $url, 'video' => false] : null;
+        }
+        if ($this->cover_path) {
+            return ['url' => $this->coverUrl(), 'video' => false];
+        }
+        $first = $this->items->first();
+
+        return $first ? ['url' => $first->url(), 'video' => $first->isVideo()] : null;
     }
 
     public function hasVideo(): bool

@@ -139,4 +139,94 @@ class SystemTest extends TestCase
         Cache::forever('cron:heartbeat', now()->getTimestamp());
         $this->getJson('/saude')->assertOk()->assertJson(['cron' => 'ok']);
     }
+
+    public function test_disconnecting_keeps_schedules_and_history(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $publication = Publication::create(['instagram_account_id' => $this->account->id, 'type' => 'post', 'caption' => 'Oi',
+            'scheduled_at' => now()->addHour(), 'status' => Publication::STATUS_SCHEDULED]);
+
+        $this->delete(route('accounts.destroy', $this->account))->assertRedirect();
+
+        $this->assertSame(InstagramAccount::STATUS_DISCONNECTED, $this->account->fresh()->status);
+        $this->assertNotNull($publication->fresh());
+        $this->artisan('app:health');
+        $this->assertFalse(SystemAlert::where('key', 'conta:'.$this->account->id)->whereNull('resolved_at')->exists());
+    }
+
+    public function test_publication_waits_for_reconnection_then_gives_up(): void
+    {
+        $this->account->update(['status' => InstagramAccount::STATUS_DISCONNECTED]);
+        $publication = Publication::create(['instagram_account_id' => $this->account->id, 'type' => 'post', 'caption' => 'Oi',
+            'scheduled_at' => now()->subMinutes(5), 'status' => Publication::STATUS_SCHEDULED]);
+        $publication->items()->create(['position' => 0, 'path' => 'x.jpg', 'kind' => 'image']);
+
+        $this->artisan('instagram:publish-due');
+        $this->assertSame(Publication::STATUS_SCHEDULED, $publication->fresh()->status);
+
+        Publication::whereKey($publication->id)->update(['scheduled_at' => now()->subHours(25)]);
+        $this->artisan('instagram:publish-due');
+        $this->assertSame(Publication::STATUS_FAILED, $publication->fresh()->status);
+    }
+
+    public function test_recover_data_of_deleted_account_from_backup(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $publication = Publication::create(['instagram_account_id' => $this->account->id, 'type' => 'reel', 'caption' => 'Agendado',
+            'scheduled_at' => now()->addDay(), 'status' => Publication::STATUS_SCHEDULED]);
+        $publication->items()->create(['position' => 0, 'path' => '2026/12/video.mp4', 'kind' => 'video']);
+        \Illuminate\Support\Facades\DB::table('ig_account_metrics')->insert(['instagram_account_id' => $this->account->id, 'date' => '2026-12-01', 'metric' => 'reach', 'value' => 10, 'created_at' => now(), 'updated_at' => now()]);
+        $this->artisan('app:backup')->assertSuccessful();
+        $file = basename(glob(BackupCommand::dir().'/backup-*.json.gz')[0]);
+
+        // Como era antes: desconectar apagava a conta (e tudo dela) e conectar criava outra.
+        $this->account->delete();
+        $new = InstagramAccount::create(['ig_user_id' => 'ig1', 'username' => 'sgprotecao', 'page_id' => 'p', 'access_token' => 'novo', 'status' => 'active']);
+        $this->assertSame(0, Publication::count());
+
+        $this->post(route('system.backup.recover', $file))->assertSessionHas('status', fn ($s) => str_contains($s, '1 agendamentos'));
+
+        $restored = Publication::sole();
+        $this->assertSame($new->id, $restored->instagram_account_id);
+        $this->assertSame('2026/12/video.mp4', $restored->items()->sole()->path);
+        $this->assertSame(1, \Illuminate\Support\Facades\DB::table('ig_account_metrics')->where('instagram_account_id', $new->id)->count());
+        $this->assertSame('novo', $new->fresh()->access_token, 'a conexão nova não é tocada');
+
+        // Rodar de novo não duplica.
+        $this->post(route('system.backup.recover', $file));
+        $this->assertSame(1, Publication::count());
+    }
+
+    public function test_full_restore_from_page_saves_current_state_first(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $this->artisan('app:backup')->assertSuccessful();
+        $file = basename(glob(BackupCommand::dir().'/backup-*.json.gz')[0]);
+        $this->account->update(['username' => 'mudou']);
+
+        $this->post(route('system.backup.restore', $file), ['confirmacao' => 'errado'])->assertSessionHasErrors('confirmacao');
+        $this->assertSame('mudou', $this->account->fresh()->username);
+
+        $this->post(route('system.backup.restore', $file), ['confirmacao' => 'RESTAURAR'])->assertSessionHas('status');
+        $this->assertSame('sgprotecao', $this->account->fresh()->username);
+        $this->assertCount(1, glob(BackupCommand::dir().'/*antes-de-restaurar*.json.gz'));
+    }
+
+    public function test_upload_accepts_only_backups(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $this->artisan('app:backup');
+        $path = glob(BackupCommand::dir().'/backup-*.json.gz')[0];
+        $copy = sys_get_temp_dir().'/meu-backup.json.gz';
+        copy($path, $copy);
+
+        $this->post(route('system.backup.upload'), ['arquivo' => new \Illuminate\Http\UploadedFile($copy, 'meu-backup.json.gz', null, null, true)])
+            ->assertSessionHas('status');
+        $this->assertCount(1, glob(BackupCommand::dir().'/backup-enviado-*.json.gz'));
+
+        $bad = sys_get_temp_dir().'/x.json.gz';
+        file_put_contents($bad, gzencode('oi'));
+        $this->post(route('system.backup.upload'), ['arquivo' => new \Illuminate\Http\UploadedFile($bad, 'x.json.gz', null, null, true)])
+            ->assertSessionHasErrors('arquivo');
+    }
 }

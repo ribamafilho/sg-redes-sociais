@@ -18,7 +18,7 @@ class HealthCheckCommand extends Command
 
     public function handle(GraphClient $graph): int
     {
-        foreach (InstagramAccount::all() as $account) {
+        foreach (InstagramAccount::where('status', '!=', InstagramAccount::STATUS_DISCONNECTED)->get() as $account) {
             $key = 'conta:'.$account->id;
             if ($account->status === InstagramAccount::STATUS_ACTIVE) {
                 try {

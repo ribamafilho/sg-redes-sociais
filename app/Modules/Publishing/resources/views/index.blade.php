@@ -26,10 +26,11 @@
     @else
     <div class="table-wrap">
         <table class="table">
-            <thead><tr><th>Quando</th><th>Tipo</th><th>Conteúdo</th><th>Menções</th><th>Situação</th><th></th></tr></thead>
+            <thead><tr><th></th><th>Quando</th><th>Tipo</th><th>Conteúdo</th><th>Menções</th><th>Situação</th><th></th></tr></thead>
             <tbody>
             @foreach ($upcoming as $p)
                 <tr>
+                    <td class="thumb-cell">@include('publishing::_thumb')</td>
                     <td>{{ $p->scheduled_at->timezone($tz)->format('d/m/Y H:i') }}</td>
                     <td><span class="type-pill">{{ $p->typeLabel() }}</span><br><span class="muted small">{{ $p->items->count() }} arquivo(s)</span></td>
                     <td class="caption">{{ \Illuminate\Support\Str::limit($p->caption ?: '(sem legenda)', 80) }}
@@ -72,10 +73,11 @@
     @else
     <div class="table-wrap">
         <table class="table">
-            <thead><tr><th>Quando</th><th>Tipo</th><th>Conteúdo</th><th>Situação</th></tr></thead>
+            <thead><tr><th></th><th>Quando</th><th>Tipo</th><th>Conteúdo</th><th>Situação</th></tr></thead>
             <tbody>
             @foreach ($recent as $p)
                 <tr>
+                    <td class="thumb-cell">@include('publishing::_thumb')</td>
                     <td>{{ ($p->published_at ?? $p->scheduled_at)->timezone($tz)->format('d/m/Y H:i') }}</td>
                     <td><span class="type-pill">{{ $p->typeLabel() }}</span></td>
                     <td class="caption">

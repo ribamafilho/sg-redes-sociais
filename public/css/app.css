@@ -134,8 +134,10 @@ code { background: #eef0f6; padding: .05rem .35rem; border-radius: 4px; font-siz
 .form.wide { max-width: 780px; }
 .form label { font-weight: 600; font-size: .88rem; margin-top: .5rem; }
 .form .btn { margin-top: 1rem; align-self: flex-start; }
+.form h2.section-gap, .form h2 { margin: .6rem 0 0; }
+.form h2.section-gap { margin-top: 1.4rem; }
 .form .btn.block { align-self: stretch; }
-input[type=email], input[type=password], input[type=text], input[type=datetime-local], input[type=file], select, textarea {
+input[type=email], input[type=number], input[type=password], input[type=text], input[type=datetime-local], input[type=file], select, textarea {
     font: inherit; font-size: .93rem; padding: .6rem .75rem; border: 1px solid #d5d9e6; border-radius: 9px; background: var(--surface); color: var(--text); width: 100%;
 }
 select { width: auto; }
@@ -337,3 +339,21 @@ a.ref-chip:hover { border-color: var(--accent); color: var(--accent); }
 .health-item .value { font-size: 1.15rem; font-weight: 700; margin-top: .15rem; }
 .health-item .ok { color: var(--ok); } .health-item .bad { color: var(--danger); } .health-item .warn-text { color: #b07500; }
 @media (max-width: 1100px) { .health-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Automações */
+.automation-switches { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-bottom: 1rem; }
+.switch-card { display: flex; justify-content: space-between; align-items: center; gap: 1rem; background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--border); border-radius: var(--radius); padding: 1rem 1.2rem; box-shadow: var(--shadow); }
+.switch-card.on { border-left-color: var(--ok); }
+.switch-title { font-weight: 700; margin-bottom: .15rem; }
+.switch-card.on .switch-title::after { content: "Ligado"; margin-left: .5rem; font-size: .72rem; font-weight: 700; color: var(--ok); background: var(--ok-bg); border-radius: 999px; padding: .05rem .5rem; vertical-align: middle; }
+.row-off td { opacity: .6; }
+.note-box { background: var(--surface-2); border: 1px solid var(--border); border-radius: 9px; padding: .8rem 1rem; margin-bottom: 1rem; line-height: 1.55; }
+.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.field-row > div { display: flex; flex-direction: column; gap: .4rem; }
+.flow-step { border: 1px solid var(--border); border-radius: 10px; padding: .8rem 1rem 1rem; margin: .8rem 0 0; display: flex; flex-direction: column; gap: .5rem; }
+.flow-step legend { font-weight: 700; padding: 0 .35rem; }
+.flow-step[data-empty] { background: var(--surface-2); }
+.flow-options { display: grid; gap: .4rem; }
+.flow-option { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+.danger-zone { max-width: 780px; margin-top: .5rem; text-align: right; }
+@media (max-width: 760px) { .automation-switches, .field-row, .flow-option { grid-template-columns: 1fr; } }

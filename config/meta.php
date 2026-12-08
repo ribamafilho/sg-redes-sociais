@@ -26,8 +26,6 @@ return [
         // Automações: comentários e Direct.
         'instagram_manage_comments',
         'instagram_manage_messages',
-        'pages_manage_metadata',
-        'pages_messaging',
     ],
 
     // Tempo máximo de cada chamada à Graph API (segundos).

@@ -26,7 +26,7 @@ final class Guard
         }
         if (self::isPermissionError($e)) {
             [$title, $message] = $area === 'dm'
-                ? ['Mensagens automáticas sem permissão', 'A Meta recusou o envio de mensagens: '.$e->getMessage().'. Confira as permissões instagram_manage_messages e pages_messaging no login do app e reconecte a conta. Para conversar com qualquer pessoa (não só testadores), o app precisa de Acesso Avançado aprovado pela Meta.']
+                ? ['Mensagens automáticas sem permissão', 'A Meta recusou o envio de mensagens: '.$e->getMessage().'. Confira a permissão instagram_manage_messages no login do app e reconecte a conta. Para conversar com qualquer pessoa (não só testadores), o app precisa de Acesso Avançado aprovado pela Meta.']
                 : ['Respostas automáticas sem permissão', 'A Meta recusou o acesso aos comentários: '.$e->getMessage().'. Adicione a permissão instagram_manage_comments na configuração do login do app e reconecte a conta.'];
             Alerts::raise('automacoes:permissao-'.$area, $title, $message);
 

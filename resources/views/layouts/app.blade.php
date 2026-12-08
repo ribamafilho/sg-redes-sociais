@@ -6,7 +6,7 @@
     <meta name="robots" content="noindex, nofollow">
     <title>@yield('title', 'Painel') · SG Redes Sociais</title>
     <link rel="icon" type="image/png" href="{{ asset('favicon.png') }}">
-    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=5">
+    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=6">
     @stack('head')
 </head>
 <body @class(['guest' => ! auth()->check()])>
@@ -19,7 +19,9 @@
         ['route' => 'publications.lists.index', 'match' => 'publications.lists.*', 'label' => 'Listas de menções', 'icon' => 'at'],
         ['route' => 'competitors.index', 'match' => 'competitors.*', 'label' => 'Concorrentes', 'icon' => 'users'],
         ['route' => 'hashtags.index', 'match' => 'hashtags.*', 'label' => 'Hashtags', 'icon' => 'hash'],
+        ['route' => 'automations.index', 'match' => 'automations.*', 'label' => 'Automações', 'icon' => 'bolt'],
         ['route' => 'accounts.index', 'match' => 'accounts.*', 'label' => 'Contas', 'icon' => 'link'],
+        ['route' => 'system.index', 'match' => 'system.*', 'label' => 'Sistema', 'icon' => 'shield', 'badge' => $systemBanner['alerts'] ?? 0],
     ];
     $icons = [
         'chart' => '<path d="M4 19V5M4 19h16M8 15l3-4 3 2 5-6"/>',
@@ -29,6 +31,8 @@
         'users' => '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14.2a6.5 6.5 0 0 1 3.5 5.8"/>',
         'bulb' => '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/>',
         'hash' => '<path d="M5 9h14M5 15h14M10 4 8 20M16 4l-2 16"/>',
+        'bolt' => '<path d="M13 3 5 14h6l-1 7 8-11h-6l1-7z"/>',
+        'shield' => '<path d="M12 3 5 6v5c0 4.5 3 8.3 7 10 4-1.7 7-5.5 7-10V6l-7-3z"/><path d="m9 12 2 2 4-4"/>',
         'logout' => '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10"/>',
     ];
 @endphp
@@ -44,6 +48,7 @@
                 <a href="{{ route($item['route']) }}" @class(['active' => request()->routeIs(...explode('|', $item['match']))])>
                     <svg viewBox="0 0 24 24" aria-hidden="true">{!! $icons[$item['icon']] !!}</svg>
                     <span>{{ $item['label'] }}</span>
+                    @if (! empty($item['badge']))<b class="nav-badge">{{ $item['badge'] }}</b>@endif
                 </a>
             @endforeach
         </nav>
@@ -57,6 +62,16 @@
     </aside>
     <main class="main">
         <div class="container">
+            @if (! empty($systemBanner) && ($systemBanner['cronStale'] || $systemBanner['critical']))
+                <div class="system-banner" role="alert">
+                    @if ($systemBanner['cronStale'])
+                        <strong>O cron parou.</strong> A última chamada foi {{ $systemBanner['cronStale']->diffForHumans() }}: publicações agendadas e automações não estão rodando. Confira o cron-job.org.
+                    @else
+                        <strong>{{ $systemBanner['critical'] }} {{ $systemBanner['critical'] === 1 ? 'problema precisa' : 'problemas precisam' }} da sua atenção.</strong>
+                    @endif
+                    <a href="{{ route('system.index') }}">Ver detalhes</a>
+                </div>
+            @endif
             @include('layouts._alerts')
             @yield('content')
         </div>

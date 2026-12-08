@@ -36,6 +36,7 @@
                         @if ($p->collaborators)<br><span class="muted small">Collab: {{ '@'.implode(' @', $p->collaborators) }}</span>@endif
                         @if ($p->location_name)<br><span class="muted small">Local: {{ $p->location_name }}</span>@endif
                         @if ($p->cover_path)<br><span class="muted small">Com capa personalizada</span>@endif
+                        @if ($p->trial_graduation)<br><span class="muted small">Reel de teste</span>@endif
                     </td>
                     <td class="small">{{ $p->mentions ? '@'.implode(' @', $p->mentions) : '–' }}</td>
                     <td>

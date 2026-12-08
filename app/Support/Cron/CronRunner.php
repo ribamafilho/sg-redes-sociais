@@ -39,6 +39,9 @@ class CronRunner
         $now ??= now();
         $result = ['ran' => [], 'skipped' => false, 'failed' => []];
 
+        // Sinal de vida: a tela mostra um aviso se o cron parar de chamar o sistema.
+        Cache::forever('cron:heartbeat', $now->getTimestamp());
+
         $lock = Cache::lock('cron:running', 15 * 60);
         if (! $lock->get()) {
             $result['skipped'] = true;
@@ -82,6 +85,14 @@ class CronRunner
         $minutes = ($now->getTimestamp() - (int) $last) / 60;
 
         return $minutes >= $task->everyMinutes - self::TOLERANCE_MINUTES;
+    }
+
+    /** Última vez que o cron chamou o sistema (qualquer tarefa). */
+    public function heartbeat(): ?Carbon
+    {
+        $last = Cache::get('cron:heartbeat');
+
+        return $last === null ? null : Carbon::createFromTimestamp((int) $last, config('app.timezone'));
     }
 
     public function lastRun(CronTask $task): ?Carbon

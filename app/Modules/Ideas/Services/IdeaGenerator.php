@@ -32,6 +32,10 @@ class IdeaGenerator
             $result = $this->ai->json($this->system(), $this->prompt($batch, $sources['text']), $this->schema());
         } catch (AiException $e) {
             $batch->update(['status' => IdeaBatch::STATUS_FAILED, 'error' => $e->getMessage(), 'finished_at' => now()]);
+            \App\Support\System\Activity::log('ideias', 'falhou', 'Geração de ideias falhou: '.$e->getMessage(), ['lote' => $batch->id]);
+            if ($batch->automatic) {
+                \App\Support\System\Alerts::raise('ideias:ia', 'Ideias da semana não foram geradas', $e->getMessage());
+            }
 
             return;
         }
@@ -72,6 +76,8 @@ class IdeaGenerator
             ]);
         });
 
+        \App\Support\System\Alerts::resolve('ideias:ia');
+        \App\Support\System\Activity::log('ideias', 'geradas', count($ideas).' ideias de conteúdo geradas', ['lote' => $batch->id]);
         Log::info("Lote de ideias {$batch->id}: ".count($ideas).' ideias', ['tokens' => [$result['input_tokens'], $result['output_tokens']]]);
     }
 

@@ -94,6 +94,22 @@ class PublishingServiceTest extends TestCase
             && $r['location_id'] === '123456789');
     }
 
+    public function test_trial_reel_sends_trial_params(): void
+    {
+        Http::fake([
+            '*/ig1/media_publish' => Http::response(['id' => 'm7']),
+            '*/ig1/media' => Http::response(['id' => 'c7']),
+            '*/c7*' => Http::response(['status_code' => 'FINISHED']),
+            '*/m7*' => Http::response([]),
+        ]);
+        $this->makePublication('reel', ['video'], ['trial_graduation' => 'SS_PERFORMANCE']);
+
+        app(PublishingService::class)->processDue();
+
+        Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/ig1/media')
+            && json_decode($r['trial_params'], true) === ['graduation_strategy' => 'SS_PERFORMANCE']);
+    }
+
     public function test_story_ignores_collaborators_and_location(): void
     {
         Http::fake([

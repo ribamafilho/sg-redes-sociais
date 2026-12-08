@@ -86,7 +86,10 @@ class PublicationControllerTest extends TestCase
             'collaborators_text' => '@parceiro1, parceiro2',
             'location_id' => '1234567',
             'location_name' => 'SG Proteção Veicular',
+            'trial' => '1',
+            'trial_graduation' => 'MANUAL',
         ]))->assertRedirect(route('publications.index'));
+        $this->assertSame('MANUAL', Publication::sole()->trial_graduation);
 
         $p = Publication::sole();
         $this->assertSame(['parceiro1', 'parceiro2'], $p->collaborators);

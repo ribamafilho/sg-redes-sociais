@@ -35,6 +35,13 @@ class InstagramAccount extends Model
 
     public function markNeedsReconnect(string $error): void
     {
+        $wasActive = $this->status === self::STATUS_ACTIVE;
         $this->update(['status' => self::STATUS_NEEDS_RECONNECT, 'last_error' => $error]);
+        if ($wasActive) {
+            \App\Support\System\Alerts::raise('conta:'.$this->id, 'Conta precisa ser reconectada',
+                "A Meta recusou o acesso de @{$this->username}. Publicações e automações estão paradas até reconectar em Contas.",
+                \App\Support\System\Alerts::CRITICAL);
+            \App\Support\System\Activity::log('contas', 'desconectada', "@{$this->username} perdeu a conexão com a Meta", ['erro' => $error]);
+        }
     }
 }

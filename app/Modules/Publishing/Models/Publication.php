@@ -45,6 +45,12 @@ class Publication extends Model
     /** Limite da Meta para marcações (user_tags) por mídia. */
     public const MAX_MENTIONS = 20;
 
+    /** Reel de teste: como ele passa a aparecer para os seguidores. */
+    public const TRIAL_GRADUATIONS = [
+        'MANUAL' => 'Eu decido pelo app do Instagram',
+        'SS_PERFORMANCE' => 'Automaticamente, se for bem com quem não me segue',
+    ];
+
     /** Limite da Meta para colaboradores (collab) por post, carrossel ou reel. */
     public const MAX_COLLABORATORS = 3;
 
@@ -52,7 +58,7 @@ class Publication extends Model
     public const COLLAB_TYPES = [self::TYPE_POST, self::TYPE_CAROUSEL, self::TYPE_REEL];
 
     protected $fillable = [
-        'instagram_account_id', 'type', 'caption', 'mentions', 'skipped_mentions', 'share_to_feed', 'cover_path', 'collaborators', 'location_id', 'location_name', 'scheduled_at', 'status',
+        'instagram_account_id', 'type', 'caption', 'mentions', 'skipped_mentions', 'share_to_feed', 'trial_graduation', 'cover_path', 'collaborators', 'location_id', 'location_name', 'scheduled_at', 'status',
         'container_id', 'ig_media_id', 'permalink', 'error', 'attempts', 'processing_started_at',
         'published_at', 'created_by',
     ];

@@ -7,6 +7,8 @@ use App\Modules\Publishing\Models\Publication;
 use App\Modules\Publishing\Models\PublicationItem;
 use App\Support\Meta\GraphClient;
 use App\Support\Meta\MetaApiException;
+use App\Support\System\Activity;
+use App\Support\System\Alerts;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -145,6 +147,9 @@ class PublishingService
             'published_at' => now(),
             'error' => null,
         ]);
+        Activity::log('publicacoes', 'publicada', $publication->typeLabel()." publicado em @{$account->username}", [
+            'publicacao' => $publication->id, 'link' => $permalink,
+        ]);
     }
 
     private function mainParams(Publication $publication): array
@@ -156,6 +161,9 @@ class PublishingService
                 'video_url' => $item->url(),
                 'share_to_feed' => $publication->share_to_feed ? 'true' : 'false',
                 'cover_url' => $publication->coverUrl(),
+                'trial_params' => $publication->trial_graduation
+                    ? json_encode(['graduation_strategy' => $publication->trial_graduation])
+                    : null,
             ]),
             Publication::TYPE_STORY => ['media_type' => 'STORIES']
                 + ($item->isVideo() ? ['video_url' => $item->url()] : ['image_url' => $item->url()]),
@@ -350,6 +358,9 @@ class PublishingService
             'container_id' => null,
         ]);
         $publication->items()->update(['container_id' => null]);
+        Activity::log('publicacoes', 'falhou', $publication->typeLabel()." #{$publication->id} não foi publicado: {$message}", ['publicacao' => $publication->id]);
+        Alerts::raise('publicacao:'.$publication->id, 'Publicação falhou',
+            $publication->typeLabel()." agendado para ".$publication->scheduled_at?->format('d/m H:i')." não foi publicado: {$message}");
     }
 
     /** Apaga do servidor as mídias de publicações concluídas há alguns dias. */

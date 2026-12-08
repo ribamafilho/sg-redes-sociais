@@ -80,7 +80,7 @@ class MetaOAuthService
                 continue;
             }
 
-            $accounts[] = InstagramAccount::updateOrCreate(
+            $accounts[] = $account = InstagramAccount::updateOrCreate(
                 ['ig_user_id' => $ig['id']],
                 [
                     'username' => $ig['username'] ?? $ig['id'],
@@ -97,6 +97,8 @@ class MetaOAuthService
                     'connected_by' => $userId,
                 ],
             );
+            \App\Support\System\Alerts::resolve('conta:'.$account->id);
+            \App\Support\System\Activity::log('contas', 'conectada', "@{$account->username} conectada");
         }
 
         return $accounts;

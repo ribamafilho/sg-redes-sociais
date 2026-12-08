@@ -101,6 +101,7 @@ class GraphClient
     /** Registra o uso informado pela Meta quando passar de 75%, para evitar bloqueios. */
     private function logUsage(Response $response): void
     {
+        $highest = null;
         foreach (['X-App-Usage', 'X-Business-Use-Case-Usage'] as $header) {
             $value = $response->header($header);
             if ($value === '' || $value === null) {
@@ -108,9 +109,13 @@ class GraphClient
             }
             $usage = json_decode($value, true);
             $max = $this->maxPercent($usage);
+            $highest = max($highest ?? 0, $max);
             if ($max >= 75) {
                 Log::warning("Uso da Graph API alto ({$max}%)", [$header => $usage]);
             }
+        }
+        if ($highest !== null) {
+            MetaUsage::record($highest);
         }
     }
 

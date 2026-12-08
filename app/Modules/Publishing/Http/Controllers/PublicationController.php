@@ -103,6 +103,7 @@ class PublicationController extends Controller
                     'caption' => $type === Publication::TYPE_STORY ? null : ($data['caption'] ?? null),
                     'mentions' => $mentions,
                     'share_to_feed' => $request->boolean('share_to_feed', true),
+                    'trial_graduation' => $this->trialGraduation($request, $type),
                     'cover_path' => $coverPath,
                     'collaborators' => $collaborators,
                     ...$this->location($request, $type),
@@ -174,6 +175,7 @@ class PublicationController extends Controller
             'cover_path' => $coverPath,
             ...$this->location($request, $type),
             'share_to_feed' => $request->boolean('share_to_feed', true),
+            'trial_graduation' => $this->trialGraduation($request, $type),
             'scheduled_at' => $this->scheduledAt($request),
             'status' => Publication::STATUS_SCHEDULED,
             'attempts' => 0,
@@ -181,6 +183,7 @@ class PublicationController extends Controller
             'container_id' => null,
         ]);
         $publication->items()->update(['container_id' => null]);
+        \App\Support\System\Alerts::resolve('publicacao:'.$publication->id);
 
         return $this->afterSave($publication->load('items', 'account'), 'Publicação atualizada.');
     }
@@ -206,6 +209,7 @@ class PublicationController extends Controller
             'attempts' => 0,
             'error' => null,
         ]);
+        \App\Support\System\Alerts::resolve('publicacao:'.$publication->id);
 
         return $this->afterSave($publication->load('items', 'account'), 'Nova tentativa iniciada.');
     }
@@ -221,6 +225,7 @@ class PublicationController extends Controller
         if ($publication->cover_path) {
             $this->storage->delete($publication->cover_path);
         }
+        \App\Support\System\Alerts::resolve('publicacao:'.$publication->id);
         $publication->delete();
 
         return redirect()->route('publications.index')->with('status', 'Publicação apagada.');
@@ -261,6 +266,8 @@ class PublicationController extends Controller
             'collaborators_text' => ['nullable', 'string', 'max:200'],
             'cover' => ['nullable', 'file', 'mimetypes:'.implode(',', MediaStorage::IMAGE_MIMES), 'max:8192'],
             'remove_cover' => ['nullable', 'boolean'],
+            'trial' => ['nullable', 'boolean'],
+            'trial_graduation' => ['nullable', 'in:'.implode(',', array_keys(Publication::TRIAL_GRADUATIONS))],
             'location_id' => ['nullable', 'regex:/^\d{3,30}$/'],
             'location_name' => ['nullable', 'string', 'max:255'],
             'when' => ['required', 'in:now,schedule'],
@@ -340,6 +347,15 @@ class PublicationController extends Controller
         }
 
         return $usernames;
+    }
+
+    private function trialGraduation(Request $request, string $type): ?string
+    {
+        if ($type !== Publication::TYPE_REEL || ! $request->boolean('trial')) {
+            return null;
+        }
+
+        return $request->input('trial_graduation') ?: 'MANUAL';
     }
 
     /** @return list<string> */

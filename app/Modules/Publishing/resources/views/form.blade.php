@@ -68,6 +68,18 @@
 
     <div data-show-for="reel">
         <label class="check"><input type="hidden" name="share_to_feed" value="0"><input type="checkbox" name="share_to_feed" value="1" @checked(old('share_to_feed', $publication->share_to_feed ?? true))> Mostrar o reel também no feed</label>
+        <div class="trial-box">
+            <label class="check"><input type="hidden" name="trial" value="0"><input type="checkbox" name="trial" value="1" id="trial" @checked(old('trial', (bool) $publication->trial_graduation))> <strong>Reel de teste</strong>: mostrar primeiro só para quem não me segue</label>
+            <div id="trial-options" class="trial-options">
+                <label for="trial_graduation">Depois do teste, ir para o perfil e para os seguidores:</label>
+                <select id="trial_graduation" name="trial_graduation">
+                    @foreach (\App\Modules\Publishing\Models\Publication::TRIAL_GRADUATIONS as $k => $label)
+                        <option value="{{ $k }}" @selected(old('trial_graduation', $publication->trial_graduation ?? 'MANUAL') === $k)>{{ $label }}</option>
+                    @endforeach
+                </select>
+                <p class="muted small">Bom para testar um gancho ou formato novo sem afetar seus seguidores. Os números do teste aparecem no app do Instagram.</p>
+            </div>
+        </div>
     </div>
 
     <fieldset data-show-for="reel" class="cover-editor" id="cover-editor" data-video-url="{{ $videoUrl }}">
@@ -192,6 +204,9 @@
         document.getElementById('scheduled_at').disabled = when() === 'now';
     }));
     document.getElementById('scheduled_at').disabled = when() === 'now';
+    const trial = document.getElementById('trial');
+    const trialOpts = () => { document.getElementById('trial-options').hidden = !trial.checked; };
+    trial.addEventListener('change', trialOpts); trialOpts();
     sync(); updateCount();
 })();
 </script>

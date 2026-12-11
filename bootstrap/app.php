@@ -17,7 +17,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // Envio maior que o limite do PHP: volta ao formulário com uma explicação, sem página de erro.
         $exceptions->render(function (\Illuminate\Http\Exceptions\PostTooLargeException $e, \Illuminate\Http\Request $request) {
             $message = 'O envio passou do limite do servidor ('.ini_get('post_max_size').'). Atualize a página e tente de novo: '
-                .'o sistema envia os arquivos em partes. Vídeos podem ter até 200 MB.';
+                .'o sistema envia os arquivos em partes. Reels podem ter até 300 MB e stories até 100 MB.';
             if ($request->expectsJson()) {
                 return response()->json(['message' => $message], 413);
             }

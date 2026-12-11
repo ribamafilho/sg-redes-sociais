@@ -12,7 +12,10 @@ use RuntimeException;
  */
 class ChunkedUploads
 {
-    public const MAX_BYTES = 200 * 1024 * 1024;
+    /** Limite da Meta para reels (stories: 100 MB). */
+    public const MAX_BYTES = 300 * 1024 * 1024;
+
+    public const STORY_MAX_BYTES = 100 * 1024 * 1024;
 
     public const MAX_CHUNK_BYTES = 3 * 1024 * 1024;
 
@@ -54,7 +57,7 @@ class ChunkedUploads
         file_put_contents($this->dir().'/'.$id.'.nome', mb_substr(basename($name), 0, 150));
         if ($size > self::MAX_BYTES) {
             @unlink($final);
-            throw new RuntimeException('O arquivo passa de 200 MB.');
+            throw new RuntimeException('O arquivo passa de 300 MB, o limite da Meta para reels.');
         }
 
         return $id;

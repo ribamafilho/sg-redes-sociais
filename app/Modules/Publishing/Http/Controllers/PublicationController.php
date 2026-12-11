@@ -89,7 +89,7 @@ class PublicationController extends Controller
             'instagram_account_id' => ['required', 'exists:instagram_accounts,id'],
             'type' => ['required', 'in:'.implode(',', array_keys(Publication::TYPES))],
             'files' => ['required', 'array', 'min:1', 'max:10'],
-            'files.*' => ['file', 'mimetypes:'.implode(',', [...MediaStorage::IMAGE_MIMES, ...MediaStorage::VIDEO_MIMES]), 'max:204800'],
+            'files.*' => ['file', 'mimetypes:'.implode(',', [...MediaStorage::IMAGE_MIMES, ...MediaStorage::VIDEO_MIMES]), 'max:307200'],
         ] + $this->commonRules(), [], $this->attributeNames());
 
         $type = $data['type'];
@@ -330,6 +330,9 @@ class PublicationController extends Controller
             Publication::TYPE_STORY => $count !== 1 ? 'Story precisa de exatamente 1 imagem ou vídeo.' : null,
             default => null,
         };
+        if (! $error && $type === Publication::TYPE_STORY && $kinds[0] === 'video' && $files[0]->getSize() > ChunkedUploads::STORY_MAX_BYTES) {
+            $error = 'Vídeo de story pode ter até 100 MB (limite da Meta). Comprima o vídeo e tente de novo.';
+        }
         if ($error) {
             throw ValidationException::withMessages(['files' => $error]);
         }

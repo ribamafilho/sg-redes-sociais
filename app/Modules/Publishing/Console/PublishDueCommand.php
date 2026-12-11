@@ -16,6 +16,7 @@ class PublishDueCommand extends Command
     {
         if ($this->option('cleanup')) {
             $this->info($service->cleanupMedia($storage).' arquivo(s) de mídia apagado(s).');
+            app(\App\Modules\Publishing\Services\ChunkedUploads::class)->cleanup();
 
             return self::SUCCESS;
         }

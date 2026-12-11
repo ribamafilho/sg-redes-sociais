@@ -397,3 +397,7 @@ a.ref-chip:hover { border-color: var(--accent); color: var(--accent); }
 .pub-count, .pub-play { position: absolute; font-size: .68rem; font-weight: 700; color: #fff; background: rgba(10, 16, 48, .7); border-radius: 999px; line-height: 1; padding: .2rem .35rem; }
 .pub-count { top: 4px; right: 4px; }
 .pub-play { bottom: 4px; left: 4px; }
+.upload-progress { margin-top: .5rem; display: flex; flex-direction: column; gap: .3rem; font-size: .85rem; }
+.upload-progress .meter { height: 8px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); overflow: hidden; display: block; }
+.upload-progress .meter span { display: block; height: 100%; width: 0; background: var(--navy); transition: width .2s; }
+.upload-progress.error .upload-label { color: var(--danger); font-weight: 600; }

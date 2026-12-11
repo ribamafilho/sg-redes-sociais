@@ -9,6 +9,7 @@ Route::middleware(['web', 'auth'])->prefix('publicacoes')->name('publications.')
     Route::get('/nova', [PublicationController::class, 'create'])->name('create');
     Route::get('/locais', [PublicationController::class, 'locations'])->name('locations');
     Route::post('/', [PublicationController::class, 'store'])->name('store');
+    Route::post('/envio', [PublicationController::class, 'uploadChunk'])->name('upload');
     Route::get('/{publication}/editar', [PublicationController::class, 'edit'])->name('edit');
     Route::put('/{publication}', [PublicationController::class, 'update'])->name('update');
     Route::post('/{publication}/cancelar', [PublicationController::class, 'cancel'])->name('cancel');

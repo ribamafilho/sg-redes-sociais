@@ -24,6 +24,7 @@
 @endif
 
 <form method="POST" enctype="multipart/form-data" class="card form wide"
+      @unless ($editing) data-chunk-upload="{{ route('publications.upload') }}" @endunless
       action="{{ $editing ? route('publications.update', $publication) : route('publications.store') }}">
     @csrf
     @if ($editing) @method('PUT') @endif
@@ -180,6 +181,7 @@
 </form>
 
 <script src="{{ asset('js/cover-editor.js') }}?v=1"></script>
+<script src="{{ asset('js/chunk-upload.js') }}?v=1"></script>
 <script>
 (function () {
     const form = document.querySelector('form.form');

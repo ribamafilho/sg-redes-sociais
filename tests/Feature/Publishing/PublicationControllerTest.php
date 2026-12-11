@@ -285,4 +285,36 @@ class PublicationControllerTest extends TestCase
         $this->assertFileExists($recent);
         $this->assertNotNull($p->fresh()->media_removed_at);
     }
+
+    public function test_large_file_arrives_in_chunks_and_is_scheduled(): void
+    {
+        $image = UploadedFile::fake()->image('grande.jpg', 1080, 1350);
+        $bytes = file_get_contents($image->getRealPath());
+        $half = intdiv(strlen($bytes), 2);
+        $id = (string) \Illuminate\Support\Str::uuid();
+
+        foreach ([substr($bytes, 0, $half), substr($bytes, $half)] as $i => $part) {
+            $chunk = UploadedFile::fake()->createWithContent('parte', $part);
+            $response = $this->postJson(route('publications.upload'), ['upload_id' => $id, 'index' => $i, 'total' => 2, 'name' => 'grande.jpg', 'chunk' => $chunk])->assertOk();
+        }
+        $response->assertJson(['upload' => $id, 'complete' => true]);
+
+        $payload = $this->payload(['uploads' => [$id]]);
+        unset($payload['files']);
+        $this->post(route('publications.store'), $payload)->assertSessionHasNoErrors();
+
+        $item = Publication::sole()->items()->sole();
+        $this->assertSame($bytes, file_get_contents($this->mediaDir.'/'.$item->path));
+        $this->assertFileDoesNotExist(storage_path("app/uploads/{$id}.bin"));
+    }
+
+    public function test_chunk_upload_rejects_bad_ids_and_missing_uploads(): void
+    {
+        $this->postJson(route('publications.upload'), ['upload_id' => '../x', 'index' => 0, 'total' => 1, 'name' => 'a.jpg',
+            'chunk' => UploadedFile::fake()->create('parte', 10)])->assertStatus(422);
+
+        $payload = $this->payload(['uploads' => [(string) \Illuminate\Support\Str::uuid()]]);
+        unset($payload['files']);
+        $this->post(route('publications.store'), $payload)->assertSessionHasErrors('files');
+    }
 }

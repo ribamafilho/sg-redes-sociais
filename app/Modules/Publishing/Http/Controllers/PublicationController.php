@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Modules\Accounts\Models\InstagramAccount;
 use App\Modules\Publishing\Models\MentionList;
 use App\Modules\Publishing\Models\Publication;
+use App\Modules\Publishing\Services\ChunkedUploads;
 use App\Modules\Publishing\Services\MediaStorage;
 use App\Modules\Publishing\Services\PublishingService;
 use App\Support\Meta\GraphClient;
@@ -72,6 +73,18 @@ class PublicationController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        // Arquivos grandes chegam antes, em partes (uploads[]); os pequenos podem vir direto (files[]).
+        if ($request->filled('uploads') && ! $request->files->has('files')) {
+            try {
+                $request->files->set('files', array_map(
+                    fn ($id) => app(ChunkedUploads::class)->file((string) $id),
+                    array_slice((array) $request->input('uploads'), 0, 10),
+                ));
+            } catch (RuntimeException $e) {
+                throw ValidationException::withMessages(['files' => $e->getMessage()]);
+            }
+        }
+
         $data = $request->validate([
             'instagram_account_id' => ['required', 'exists:instagram_accounts,id'],
             'type' => ['required', 'in:'.implode(',', array_keys(Publication::TYPES))],
@@ -126,6 +139,26 @@ class PublicationController extends Controller
         }
 
         return $this->afterSave($publication->load('items', 'account'), 'Publicação agendada.');
+    }
+
+    /** Recebe uma parte de um arquivo grande (o navegador divide em pedaços de 2 MB). */
+    public function uploadChunk(Request $request, ChunkedUploads $uploads): JsonResponse
+    {
+        $request->validate([
+            'upload_id' => ['required', 'uuid'],
+            'index' => ['required', 'integer', 'min:0'],
+            'total' => ['required', 'integer', 'min:1'],
+            'name' => ['required', 'string', 'max:255'],
+            'chunk' => ['required', 'file'],
+        ]);
+        try {
+            $done = $uploads->receive($request->input('upload_id'), (int) $request->input('index'), (int) $request->input('total'),
+                $request->input('name'), $request->file('chunk'));
+        } catch (RuntimeException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        return response()->json(['upload' => $done, 'complete' => $done !== null]);
     }
 
     public function edit(Publication $publication): View|RedirectResponse

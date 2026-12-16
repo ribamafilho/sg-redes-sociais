@@ -55,7 +55,8 @@
             Post: 1 foto (proporção de 4:5 a 1,91:1). Carrossel: 2 a 10 fotos ou vídeos, na ordem em que forem escolhidos.
             Reel: 1 vídeo MP4 vertical (9:16). Story: 1 foto ou vídeo vertical (9:16).
             PNG e WebP são convertidos para JPG. Limite da Meta: reel até 300 MB e 15 min; vídeo de story até 100 MB e 60 s.
-            Vídeo grande demais? Exporte em 1080x1920, 30 fps, H.264 (no CapCut: resolução 1080p, taxa de bits "recomendada").
+            Reel ou story acima do limite é comprimido aqui mesmo no navegador antes do envio, com a maior qualidade que cabe no limite (funciona no Chrome, Edge e Safari atualizados).
+            No carrossel, ou se o navegador não conseguir comprimir, exporte em 1080x1920, 30 fps, H.264 (no CapCut: resolução 1080p, taxa de bits "recomendada").
         </p>
     @else
         <p><strong>{{ $publication->typeLabel() }}</strong> · {{ $publication->items->count() }} arquivo(s). Para trocar os arquivos, apague e crie outra publicação.</p>
@@ -182,7 +183,8 @@
 </form>
 
 <script src="{{ asset('js/cover-editor.js') }}?v=1"></script>
-<script src="{{ asset('js/chunk-upload.js') }}?v=2"></script>
+<script src="{{ asset('js/video-compress.js') }}?v=1"></script>
+<script src="{{ asset('js/chunk-upload.js') }}?v=3"></script>
 <script>
 (function () {
     const form = document.querySelector('form.form');

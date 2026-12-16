@@ -10,6 +10,7 @@
     const CHUNK = 2 * 1024 * 1024;
     const MAX = 300 * 1024 * 1024;
     const STORY_MAX = 100 * 1024 * 1024;
+    const STORY_MAX_SECONDS = 60;
     const url = form.dataset.chunkUpload;
     const token = form.querySelector('input[name=_token]').value;
     const box = document.createElement('div');
@@ -67,15 +68,48 @@
         const files = Array.from(input.files);
         const type = (form.querySelector('input[name=type]:checked') || {}).value;
         const limit = type === 'story' ? STORY_MAX : MAX;
+        const button = form.querySelector('button[type=submit]');
+        const fail = msg => {
+            label.textContent = msg;
+            box.hidden = false; box.classList.add('error'); bar.style.width = '0';
+            button.disabled = false;
+        };
+        const isVideo = f => /^video\//.test(f.type) || /\.(mp4|mov)$/i.test(f.name);
+        const compressor = window.SGVideoCompress;
+
+        if (type === 'story' && files.length === 1 && isVideo(files[0]) && compressor) {
+            const secs = await compressor.duration(files[0]);
+            if (secs && secs > STORY_MAX_SECONDS + 0.5) {
+                fail('O vídeo tem ' + Math.round(secs) + ' s. A Meta aceita até ' + STORY_MAX_SECONDS + ' s em story. Corte o vídeo e escolha de novo.');
+                return;
+            }
+        }
+
         const big = files.find(f => f.size > limit);
         if (big) {
             const mb = Math.round(big.size / 1048576);
-            label.textContent = big.name + ' tem ' + mb + ' MB. A Meta aceita até ' + (limit / 1048576) + ' MB ' + (type === 'story' ? 'em story' : 'em reel') + '. Comprima o vídeo (veja a dica abaixo) e escolha de novo.';
-            box.hidden = false; box.classList.add('error'); bar.style.width = '0';
-            return;
+            const canCompress = (type === 'reel' || type === 'story') && files.length === 1 && isVideo(big) && compressor && compressor.supported();
+            if (!canCompress) {
+                fail(big.name + ' tem ' + mb + ' MB. A Meta aceita até ' + (limit / 1048576) + ' MB ' + (type === 'story' ? 'em story' : 'por vídeo') + '. Comprima o vídeo (veja a dica abaixo) e escolha de novo.');
+                return;
+            }
+            button.disabled = true;
+            box.hidden = false;
+            box.classList.remove('error');
+            label.textContent = 'O vídeo tem ' + mb + ' MB. Comprimindo para caber no limite da Meta (' + (limit / 1048576) + ' MB)…';
+            bar.style.width = '0';
+            try {
+                const small = await compressor.compress(big, limit, p => {
+                    bar.style.width = Math.round(p * 100) + '%';
+                    label.textContent = 'Comprimindo vídeo · ' + Math.round(p * 100) + '% (não feche esta página)';
+                });
+                files[0] = small;
+            } catch (err) {
+                fail(err.message || 'Não consegui comprimir o vídeo.');
+                return;
+            }
         }
         const total = files.reduce((s, f) => s + f.size, 0) || 1;
-        const button = form.querySelector('button[type=submit]');
         button.disabled = true;
         box.hidden = false;
         box.classList.remove('error');

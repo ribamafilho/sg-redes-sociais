@@ -147,7 +147,7 @@ class CompetitorsTest extends TestCase
 
         // Duas terças às 19h com bom engajamento, uma segunda às 10h fraca.
         $tz = config('app.timezone');
-        $tue = now($tz)->startOfWeek()->addDay()->setTime(19, 0);
+        $tue = now($tz)->startOfWeek(\Carbon\CarbonInterface::MONDAY)->addDay()->setTime(19, 0); // em pt_BR a semana começa no domingo
         if ($tue->isFuture()) {
             $tue->subWeek();
         }

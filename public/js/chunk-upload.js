@@ -21,6 +21,7 @@
     const label = box.querySelector('.upload-label');
     const bar = box.querySelector('.meter span');
     let done = false;
+    let busy = false; // outro script (ex.: a capa do reel) pode pedir um novo envio enquanto este ainda trabalha
 
     function uuid() {
         if (crypto.randomUUID) return crypto.randomUUID();
@@ -65,6 +66,16 @@
     form.addEventListener('submit', async e => {
         if (done || e.defaultPrevented || !input.files.length) return;
         e.preventDefault();
+        if (busy) return;
+        busy = true;
+        try {
+            await prepareAndSend();
+        } finally {
+            busy = false;
+        }
+    });
+
+    async function prepareAndSend() {
         const files = Array.from(input.files);
         const type = (form.querySelector('input[name=type]:checked') || {}).value;
         const limit = type === 'story' ? STORY_MAX : MAX;
@@ -134,5 +145,5 @@
             label.textContent = err.message;
             button.disabled = false;
         }
-    });
+    }
 })();

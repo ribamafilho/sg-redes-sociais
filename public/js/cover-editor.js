@@ -132,10 +132,13 @@
 
         // No envio, gera o JPG 1080x1920 e coloca no campo "cover".
         let ready = false;
+        let drawing = false;
         form.addEventListener('submit', e => {
             const isReel = !root.hidden;
             if (ready || !source || !isReel) return;
             e.preventDefault();
+            if (drawing) return;
+            drawing = true;
             const out = document.createElement('canvas');
             out.width = OUT_W; out.height = OUT_H;
             draw(out.getContext('2d'), OUT_W, OUT_H);

@@ -182,9 +182,9 @@
     <button type="submit" class="btn">{{ $editing ? 'Salvar' : 'Agendar publicação' }}</button>
 </form>
 
-<script src="{{ asset('js/cover-editor.js') }}?v=1"></script>
+<script src="{{ asset('js/cover-editor.js') }}?v=2"></script>
 <script src="{{ asset('js/video-compress.js') }}?v=1"></script>
-<script src="{{ asset('js/chunk-upload.js') }}?v=3"></script>
+<script src="{{ asset('js/chunk-upload.js') }}?v=4"></script>
 <script>
 (function () {
     const form = document.querySelector('form.form');
